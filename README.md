@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/plataforma-M5StickS3-342252?style=for-the-badge" alt="Plataforma M5StickS3">
   <img src="https://img.shields.io/badge/chip-ESP32--S3-1c1232?style=for-the-badge" alt="Chip ESP32-S3">
   <img src="https://img.shields.io/badge/framework-Arduino%20%2B%20M5Unified-46385e?style=for-the-badge" alt="Arduino + M5Unified">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-v0.4.0-5c1218?style=for-the-badge" alt="Versão v0.4.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-v0.5.0-5c1218?style=for-the-badge" alt="Versão v0.5.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-2c203e?style=for-the-badge" alt="Licença MIT">
 </p>
 
@@ -37,6 +37,20 @@ da trilha: olhos vermelhos abrindo no escuro, a caveira surgindo, o título
 de progresso e etapas reais (mundo → almas → trilha → Wi-Fi do controle),
 com dicas da cripta rotativas. Sem paciência? **BtnA pula** depois de 2,6s.
 Continuar, novo jogo e capítulos têm um loading curto no mesmo estilo.
+
+## 🌎 Novidades da v0.5.0 — agora em PT-BR e English
+
+- 🌐 **Menu de idioma**: em **Idioma/Language**, alterne entre **PT-BR** e
+  **English** com BtnA. A troca é imediata, fica salva na NVS e **não apaga o
+  progresso** — inclusive ao iniciar um novo jogo.
+- 💬 **Jogo traduzido de ponta a ponta**: menus, ajuda, loading e dicas,
+  capítulos, cutscenes, NPCs, placas, regiões, mapa, Diário da Vela, HUD,
+  objetivos, avisos, tela de morte e o **controle pelo celular**.
+- 🧩 **i18n extensível**: textos organizados em tabelas por idioma no
+  `cryptbound.ino`, prontos para receber uma terceira língua.
+- 🛟 **Save mais robusto**: idioma e máscaras de chaves/regiões/baús fora da
+  faixa são saneados ao carregar; textos dos dois idiomas são medidos nos
+  testes para não vazarem da tela de 240×135.
 
 ## ✨ Novidades da v0.4.0 — a grande revisão
 
@@ -194,8 +208,8 @@ a Vela com scroll suave. Nada de andar só para frente: norte, sul, leste, oeste
 - **Mapa do mundo** (segurar A+B) com **névoa de guerra**: chamas restantes e baús só
   aparecem nas regiões já exploradas; BtnB abre o **Diário da Vela**
 - **Save automático** em NVS: posição exata, direção, almas, chaves, baús, itens, vida
-  máxima, checkpoint, regiões visitadas, capítulo, finais, tempo de jogo, mortes, volume
-  e Wi-Fi (saves das versões antigas migram mantendo o progresso)
+  máxima, checkpoint, regiões visitadas, capítulo, finais, tempo de jogo, mortes, volume,
+  Wi-Fi e idioma (saves das versões antigas migram mantendo o progresso)
 
 <table>
   <tr>
@@ -325,6 +339,7 @@ a Vela com scroll suave. Nada de andar só para frente: norte, sul, leste, oeste
 | 🗺️ Abrir o mapa | **Segurar BtnA + BtnB** · no mapa, **BtnB** abre o **Diário da Vela** |
 | ↕️ Trocar opção no menu | **BtnB** · confirmar com **BtnA** (Novo jogo pede um 2º BtnA para apagar o save) |
 | ❓ Ver como jogar | Menu → **Como jogar** (passo a passo do celular e dos botões na tela) |
+| 🌎 Trocar a língua | Menu → **Idioma/Language** · BtnA alterna **PT-BR ↔ English** na hora |
 
 ## 📱 Controle pelo celular — detalhes
 
@@ -346,6 +361,7 @@ cada 180 ms enquanto algo estiver apertado; sem notícia do celular por 800 ms, 
 solta tudo. Pacotes atrasados são descartados. O menu mostra **Celular conectado!**
 quando o controle está falando com o jogo.
 
+A página do controle acompanha o idioma escolhido no menu do jogo.
 Dá pra ligar/desligar no menu (**WiFi controle: ON/OFF**) — ao ligar, a tela de ajuda
 abre automaticamente com a rede e os passos. Com o Wi-Fi ligado, o rodapé do menu
 também mostra a rede (**CRYPTBOUND-CTRL**) para conectar.
@@ -414,9 +430,10 @@ mapa e bordas, todo item/NPC/baú em tile andável, **alcançabilidade** de cada
 região e do altar seguindo a ordem das chaves, save v3 e migração de saves antigos
 (e saves corrompidos), ordem das tabelas da trilha, combate e mira automática, ataque
 carregado, as fases do Guardião (sem nunca sair do trono), baús, checkpoints, corações,
-o protocolo do controle web (batimento, pacotes atrasados) e ~60 mil quadros do `loop()`
+o protocolo do controle web (batimento, pacotes atrasados, idioma), a
+persistência/saneamento do idioma e ~60 mil quadros do `loop()`
 com entradas aleatórias — além de medir **todo texto desenhado** para pegar frases que
-vazariam da tela de 240×135. Roda no CI com AddressSanitizer/UBSan.
+vazariam da tela de 240×135 — nos dois idiomas. Roda no CI com AddressSanitizer/UBSan.
 CI verde não é teste no aparelho: brilho, som e desempenho reais só no M5StickS3.
 
 ## 🗂️ Estrutura do projeto
