@@ -72,6 +72,7 @@ static bool touchable(const std::set<std::pair<int, int>>& r, int tx, int ty) {
 
 static void resetAll() {
   g_nvs.clear();
+  language = LANG_PT;
   resetProgress();
   volumeLvl = 2;
   applyVolume();
@@ -171,9 +172,12 @@ static void testSave() {
   flamesMask = 0x1A5; keysMask = 3; visitedMask = 0x2F3; unlockedZone = 2;
   finished = true; finishedTrue = false; volumeLvl = 3; chestsMask = 5;
   hasBoot = true; maxLives = 5; deaths = 7; playSeconds = 4321;
-  cpX = 410; cpY = 330; wifiOn = false;
+  cpX = 410; cpY = 330; wifiOn = false; language = LANG_EN;
   saveProgress();
-  resetProgress(); px = py = 0; facing = DIR_DOWN; volumeLvl = 0; wifiOn = true;
+  resetProgress();  // novo jogo nao apaga idioma/som/Wi-Fi
+  CHECK(language == LANG_EN, "resetProgress apagou o idioma");
+  language = LANG_PT;
+  px = py = 0; facing = DIR_DOWN; volumeLvl = 0; wifiOn = true;
   loadProgress();
   CHECK(px == 300.5f && py == 200.25f, "posicao nao voltou (%f,%f)", px, py);
   CHECK(facing == DIR_UP, "direcao nao voltou");
@@ -183,6 +187,7 @@ static void testSave() {
   CHECK(deaths == 7 && playSeconds == 4321, "estatisticas");
   CHECK(cpX == 410 && cpY == 330, "checkpoint");
   CHECK(!wifiOn, "wifi");
+  CHECK(language == LANG_EN, "idioma nao persistiu");
 
   // save da v0.3 (ver 2): som OFF vira volume mudo; itens novos zerados
   g_nvs.clear();
@@ -191,8 +196,9 @@ static void testSave() {
   p.putUChar("ver", 2); p.putFloat("posx", 100); p.putFloat("posy", 120);
   p.putUInt("flames", 3); p.putUChar("keys", 1); p.putBool("sound", false);
   p.end();
-  maxLives = 5; hasBoot = true;
+  maxLives = 5; hasBoot = true; language = LANG_EN;
   loadProgress();
+  CHECK(language == LANG_PT, "save antigo sem idioma devia abrir em PT-BR");
   CHECK(volumeLvl == 0 && !soundOn, "v0.3 som OFF -> volume mudo");
   CHECK(maxLives == 3 && !hasBoot && chestsMask == 0, "v0.3 sem itens novos");
   CHECK(flamesMask == 3 && keysMask == 1 && px == 100, "v0.3 progresso mantido");
@@ -202,11 +208,17 @@ static void testSave() {
   p.begin("cryptbound", false);
   p.putUChar("ver", 3); p.putFloat("posx", -50); p.putUChar("vol", 9);
   p.putChar("maxlives", 42); p.putUChar("facing", 7); p.putUInt("flames", 0xFFFFFFFF);
+  p.putUChar("lang", 99); p.putUChar("keys", 0xFF);
+  p.putUShort("visited", 0xFFFF); p.putUChar("chests", 0xFF);
   p.end();
   loadProgress();
   CHECK(px > 0 && volumeLvl <= 3 && maxLives == 3 && (uint8_t)facing <= 3,
         "save corrompido nao foi saneado");
   CHECK(flamesTotal() == TOTAL_FLAMES, "mascara de almas nao limitada");
+  CHECK(language == LANG_PT, "idioma corrompido nao foi saneado");
+  CHECK(keysMask == 3 && visitedMask == (uint16_t)((1u << N_REGIONS) - 1) &&
+            chestsMask == (uint8_t)((1u << N_CHESTS) - 1),
+        "mascaras corrompidas nao foram saneadas");
 }
 
 static void testMusicTables() {
@@ -374,8 +386,136 @@ static void testWebController() {
   CHECK(vUp, "virada do relogio nao aceita");
   webServer.request("/input", {{"b", "left"}, {"s", "1"}});
   CHECK(vLeft, "protocolo antigo /input");
+  language = LANG_EN;
+  webServer.request("/s", {{"m", "0"}, {"n", "900100"}});
+  CHECK(webServer.lastBody == "en", "gamepad nao recebeu idioma EN (%s)",
+        webServer.lastBody.c_str());
+  webServer.request("/", {});
+  CHECK(webServer.lastHeaders["Set-Cookie"].find("cb_lang=en") !=
+            std::string::npos,
+        "gamepad sem cookie de idioma");
+  language = LANG_PT;
+  webServer.request("/s", {{"m", "0"}, {"n", "900200"}});
+  CHECK(webServer.lastBody == "pt", "gamepad nao voltou para PT-BR");
   wifiStop();
   CHECK(!vLeft && !vUp, "wifiStop nao soltou");
+}
+
+
+static bool asciiOnly(const char* t) {
+  for (const unsigned char* p = (const unsigned char*)t; *p; p++)
+    if (*p >= 128) return false;
+  return true;
+}
+static void testI18n() {
+  std::printf("[idiomas PT-BR/English]\n");
+  CHECK(sanitizeLang(-1) == LANG_PT && sanitizeLang(0) == LANG_PT &&
+            sanitizeLang(1) == LANG_EN && sanitizeLang(99) == LANG_PT,
+        "saneamento de idioma");
+  // tabelas completas, ASCII e dentro dos buffers de tela/toast
+  for (int lang = 0; lang < N_LANGS; lang++) {
+    language = (uint8_t)lang;
+    for (int i = 0; i < N_REGIONS; i++)
+      CHECK(asciiOnly(regionName(i)) && std::strlen(regionName(i)) <= 24,
+            "regiao %d idioma %d", i, lang);
+    for (int z = 0; z < N_ZONES; z++) {
+      CHECK(asciiOnly(zoneTitle(z)) && std::strlen(zoneTitle(z)) <= 36,
+            "capitulo %d idioma %d", z, lang);
+      for (int l = 0; l < 5; l++)
+        CHECK(asciiOnly(introLine(z, l)) && std::strlen(introLine(z, l)) <= 38,
+              "intro %d/%d idioma %d", z, l, lang);
+    }
+    for (int l = 0; l < 5; l++) {
+      CHECK(asciiOnly(outroLine(false, l)) && std::strlen(outroLine(false, l)) <= 38,
+            "final %d idioma %d", l, lang);
+      CHECK(asciiOnly(outroLine(true, l)) && std::strlen(outroLine(true, l)) <= 38,
+            "final verdadeiro %d idioma %d", l, lang);
+    }
+    for (int i = 0; i < 3; i++) {
+      CHECK(asciiOnly(npcName(i)) && asciiOnly(signTitle(i)), "nomes idioma %d", lang);
+      for (int l = 0; l < 4; l++) {
+        CHECK(asciiOnly(npcBaseLine(i, l)) && std::strlen(npcBaseLine(i, l)) <= 38,
+              "NPC %d/%d idioma %d", i, l, lang);
+        CHECK(asciiOnly(npcAfterLine(i, l)) && std::strlen(npcAfterLine(i, l)) <= 38,
+              "NPC depois %d/%d idioma %d", i, l, lang);
+        CHECK(asciiOnly(signLine(i, l)) && std::strlen(signLine(i, l)) <= 38,
+              "placa %d/%d idioma %d", i, l, lang);
+      }
+    }
+    for (int i = 0; i < N_CHESTS; i++)
+      CHECK(asciiOnly(chestMsg(i)) && std::strlen(chestMsg(i)) < sizeof(toast),
+            "bau %d idioma %d", i, lang);
+    for (int i = 0; i < 12; i++)
+      CHECK(asciiOnly(HELP_LINES[lang][i]) && std::strlen(HELP_LINES[lang][i]) <= 38,
+            "ajuda %d idioma %d", i, lang);
+    for (int i = 0; i < N_TIPS; i++)
+      CHECK(asciiOnly(TIPS_I18N[lang][i]) && std::strlen(TIPS_I18N[lang][i]) <= 40,
+            "dica %d idioma %d: %s", i, lang, TIPS_I18N[lang][i]);
+    for (int i = 0; i < 5; i++)
+      CHECK(asciiOnly(LOADING_STAGES[lang][i]), "loading %d idioma %d", i, lang);
+    for (int i = 0; i < 7; i++)
+      for (int l = 0; l < 2; l++)
+        CHECK(asciiOnly(OBJECTIVES[lang][i][l]) &&
+                  std::strlen(OBJECTIVES[lang][i][l]) <= 37,
+              "objetivo %d/%d idioma %d", i, l, lang);
+    const char* toasts[] = {ui().guardianRetreated, ui().guardianCalls,
+        ui().oneMoreHit, ui().ghostFreed, ui().guardianProtects,
+        ui().candleCheckpoint, ui().lockedStone, ui().lockedSilence,
+        ui().keyStone, ui().keySilence};
+    for (const char* t : toasts)
+      CHECK(asciiOnly(t) && std::strlen(t) < sizeof(toast),
+            "toast idioma %d: %s", lang, t);
+  }
+  language = LANG_PT;
+  CHECK(std::string(regionName(3)) == "Cemiterio", "regiao PT-BR");
+  language = LANG_EN;
+  CHECK(std::string(regionName(3)) == "Cemetery", "regiao EN");
+  CHECK(std::string(ui().chapters) == "Chapters", "menu EN");
+  CHECK(std::string(npcName(1)) == "LIBRARIAN", "NPC EN");
+
+  // desenha as telas nos dois idiomas: nenhum texto pode vazar
+  resetAll();
+  g_textOverflows.clear();
+  setup();
+  for (int lang = 0; lang < N_LANGS; lang++) {
+    language = (uint8_t)lang;
+    unlockedZone = 0; finishedTrue = false;
+    for (int i = 0; i < 7; i++) { menuSel = (uint8_t)i; drawMenu(); }
+    drawHelp(); drawChapters();
+    unlockedZone = 2; drawChapters();
+    loadingBoot = true;
+    for (int st = 0; st < 5; st++) {
+      loadingStage = (uint8_t)st;
+      loadingStartMs = g_fakeMs - (unsigned long)(st * 1500 + 100);
+      drawLoading();
+    }
+    loadingBoot = false; loadingStartMs = g_fakeMs;
+    beginLoading(false, ST_PLAY, zoneTitle(1)); drawLoading();
+    for (int z = 0; z < N_ZONES; z++) {
+      curZone = (uint8_t)z; cutIsOutro = false;
+      for (int l = 0; l < 5; l++) { cutLine = (uint8_t)l; drawCutscene(); }
+    }
+    cutIsOutro = true; finishedTrue = false;
+    for (int l = 0; l < 5; l++) { cutLine = (uint8_t)l; drawCutscene(); }
+    finishedTrue = true;
+    for (int l = 0; l < 5; l++) { cutLine = (uint8_t)l; drawCutscene(); }
+    state = ST_PLAY; curRegion = 8; drawPlay(); drawMap(); drawDiary();
+    finishedTrue = false; drawDiary();
+    for (int i = 0; i < 3; i++)
+      for (int l = 0; l < 4; l++) {
+        drawDialogBox(npcName(i), npcBaseLine(i, l), C_FLAME);
+        drawDialogBox(npcName(i), npcAfterLine(i, l), C_FLAME);
+        drawDialogBox(signTitle(i), signLine(i, l), C_GOLD);
+      }
+    for (int i = 0; i < N_CHESTS; i++) { showToast(chestMsg(i)); drawPlay(); }
+    drawMessage(ui().deathTitle, ui().deathCheckpoint, C_BLOOD);
+    drawMessage(ui().deathTitle, ui().deathCrypt, C_BLOOD);
+  }
+  std::set<std::string> uniq;
+  for (auto& o : g_textOverflows) uniq.insert(o.text);
+  for (auto& t : uniq) std::printf("  texto vaza da tela: \"%s\"\n", t.c_str());
+  CHECK(uniq.empty(), "%zu textos vazam da tela nos idiomas", uniq.size());
+  language = LANG_PT;
 }
 
 // roda o loop() inteiro com entradas pseudo-aleatorias: nada pode
@@ -441,6 +581,7 @@ int main() {
   testGuardian();
   testChestsCheckpointsPickups();
   testWebController();
+  testI18n();
   testSimulation();
   std::printf("\n%d verificacoes ok, %d falhas\n", g_pass, g_fail);
   return g_fail ? 1 : 0;

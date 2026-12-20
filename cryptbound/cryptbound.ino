@@ -1,5 +1,5 @@
 // ============================================================
-//  CRYPTBOUND - Souls of the Hollow Crypt  (v0.4.0)
+//  CRYPTBOUND - Souls of the Hollow Crypt  (v0.5.0)
 //  Jogo 2D modo historia, VISAO DE CIMA (top-down) e MUNDO
 //  ABERTO exploravel, para o M5StickS3 (240x135, 2 botoes).
 //
@@ -37,7 +37,7 @@
 //  cinematografico sincronizado com a intro. Arte, historia,
 //  personagens 100% originais, desenhados por codigo.
 //  Save em NVS: posicao, direcao, almas, chaves, regioes
-//  visitadas, zona liberada, som e Wi-Fi.
+//  visitadas, zona liberada, som, Wi-Fi e idioma (PT-BR/English).
 //
 //  v0.4.0 (grande revisao): framebuffer sem flicker e 60 fps
 //  estaveis; Guardiao com 3 fases (investida + invocacao);
@@ -49,6 +49,8 @@
 //  de guerra; volume em 4 niveis; bateria no HUD; brilho que
 //  economiza quando parado; controle web com "batimento"
 //  (nunca fica preso andando) e direcional deslizante.
+//  v0.5.0: menu de idioma PT-BR/English com aplicacao imediata,
+//  persistencia em NVS e traducao de historia, UI e gamepad web.
 // ============================================================
 
 #include <M5Unified.h>
@@ -56,6 +58,10 @@
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <WebServer.h>
+
+// Declaracao antecipada: o pre-processador do Arduino gera prototipos
+// no topo do sketch e ui() retorna UiStrings& (definido mais abaixo).
+struct UiStrings;
 #include <math.h>
 #include <string.h>
 
@@ -202,7 +208,7 @@ static const Region REGIONS[N_REGIONS] = {
 };
 static const char* ZONE_TITLE[N_ZONES] = {
   "Capitulo 1 - O Despertar",
-  "Capitulo 2 - Alem da Porta de Pedra",
+  "Capitulo 2 - Porta de Pedra",
   "Capitulo 3 - O Guardiao",
 };
 // ponto de entrada de cada capitulo (tile)
@@ -305,6 +311,316 @@ static const ChestDef CHESTS[N_CHESTS] = {
   {19, 37, RW_BOOT,  "Bota de osso! Voce anda mais rapido"},
   {53, 37, RW_HEART, "Coracao extra! Vida maxima +1"},
 };
+
+// ---------- Idiomas / i18n (v0.5.0) ----------
+// PT-BR e o idioma original; English e a primeira traducao. Para
+// adicionar outra lingua: acrescente um valor em Lang, uma coluna
+// nas tabelas abaixo e o nome em LANG_NAMES. Todos os textos de
+// tela ficam em ASCII (sem acentos), como a fonte do jogo espera.
+enum Lang { LANG_PT = 0, LANG_EN = 1, N_LANGS = 2 };
+static uint8_t language = LANG_PT;
+static uint8_t sanitizeLang(int v) {
+  return (v >= 0 && v < N_LANGS) ? (uint8_t)v : (uint8_t)LANG_PT;
+}
+static const char* LANG_NAMES[N_LANGS] = {"PT-BR", "English"};
+static const char* LANG_CODES[N_LANGS] = {"pt", "en"};
+
+static const char* REGION_NAME_EN[N_REGIONS] = {
+  "Secret Tomb", "Secret Grove", "Hall of Candles", "Cemetery",
+  "Dead Library", "Sanctuary", "Soul Well", "Candle Square",
+  "Guardian Throne", "Antechamber",
+};
+static const char* ZONE_TITLE_EN[N_ZONES] = {
+  "Chapter 1 - The Awakening",
+  "Chapter 2 - Past the Stone Door",
+  "Chapter 3 - The Guardian",
+};
+static const char* INTRO_EN[N_ZONES][5] = {
+  { "VELA: ...where am I?",
+    "VELA: The souls of the crypt",
+    "went out. All of them.",
+    "VELA: I will relight every",
+    "flame. One by one." },
+  { "VELA: Past the stone door...",
+    "VELA: The candle square.",
+    "A thousand flames danced here.",
+    "VELA: Now only hungry",
+    "ghosts remain..." },
+  { "GUARDIAN: Who dares light",
+    "a flame in my crypt?",
+    "VELA: I do. I will not go out.",
+    "GUARDIAN: Then cross",
+    "my silence, little skull." },
+};
+static const char* OUTRO_EN[5] = {
+  "VELA: The last flame...",
+  "VELA: ...is lit.",
+  "The souls dance again",
+  "through the whole crypt.",
+  "VELA: Good night, Guardian.",
+};
+static const char* OUTRO_TRUE_EN[5] = {
+  "VELA: Fourteen flames...",
+  "VELA: ...all of them lit.",
+  "The tower bell tolls again",
+  "and the whole crypt dawns.",
+  "GUARDIAN: ...thank you, Vela.",
+};
+static const char* NPC_NAME_EN[3] = {
+  "ELDER VELA", "LIBRARIAN", "BONE SMITH",
+};
+static const char* NPC_LINES_EN[3][4] = {
+  {"ELDER VELA: Little Vela...",
+   "The stone key sleeps in the",
+   "tomb, northwest of here.",
+   "They say a grove lies north..."},
+  {"LIBRARIAN: Shhh...",
+   "The Sanctuary, to the northeast,",
+   "guards the silence key.",
+   "And gather souls. Many souls."},
+  {"SMITH: The Guardian fears",
+   "lit flames, girl.",
+   "Bring 8 souls to the throne altar,",
+   "east, and he cannot snuff you."},
+};
+static const char* SIGN_TITLE_EN[3] = {
+  "CEMETERY SIGN", "SQUARE SIGN", "ANTECHAMBER SIGN",
+};
+static const char* SIGN_LINES_EN[3][4] = {
+  {"\"Here sleep those who",
+   "still wait for a flame.\"",
+   "BtnB turns, hold to walk.",
+   "BtnA talks and attacks."},
+  {"\"Candle Square.",
+   "Library to the north,",
+   "Soul Well to the south,",
+   "Sanctuary to the northeast.\""},
+  {"\"Silence past this door.",
+   "The Guardian does not sleep.",
+   "Bring souls to the altar,",
+   "or bring nothing at all.\""},
+};
+static const char* NPC_AFTER_EN[3][4] = {
+  {"ELDER VELA: The stone key!",
+   "The door east of the path",
+   "obeys you now, little one.",
+   "Beware the square ghosts."},
+  {"LIBRARIAN: The silence key...",
+   "The door lies east of the square.",
+   "Hold BtnA to gather the flame,",
+   "release: it burns around. Shhh."},
+  {"SMITH: I feel the souls' warmth!",
+   "Strike the Guardian three times.",
+   "When he glows, step aside:",
+   "he charges like a bull."},
+};
+static const char* CHEST_MSG_EN[N_CHESTS] = {
+  "Extra heart! Max health +1",
+  "Bone boot! You walk faster",
+  "Extra heart! Max health +1",
+};
+static const char* HELP_LINES[N_LANGS][12] = {
+  {"PELO CELULAR (WiFi)", "1. Menu: WiFi controle ON",
+   "2. No celular, conecte na rede", "CRYPTBOUND-CTRL (sem senha)",
+   "3. O portal abre sozinho;", "se nao abrir: 192.168.4.1",
+   "Direcional anda (8 direcoes)", "A age (segure: carrega)  B anda",
+   "START abre o mapa e o diario", "SEM CELULAR: B gira/anda",
+   "A age/ataca (mira sozinho) A+B mapa", "BtnA volta ao menu"},
+  {"BY PHONE (WiFi)", "1. Menu: WiFi controller ON",
+   "2. On your phone, join the", "CRYPTBOUND-CTRL network",
+   "3. The portal opens by itself;", "if not: open 192.168.4.1",
+   "D-pad walks (8 directions)", "A acts (hold: charge)  B walks",
+   "START opens map and diary", "NO PHONE: B turns/walks",
+   "A acts/attacks (auto-aim) A+B map", "BtnA returns to menu"},
+};
+static const char* TIPS_I18N[N_LANGS][10] = {
+  {"Dica: segure A+B: mapa do mundo",
+   "Dica: parede falsa no Tumulo Secreto",
+   "Dica: Guardiao teme 8+ almas acesas",
+   "Dica: no celular, ande em diagonais",
+   "Dica: placas contam a historia",
+   "Dica: segure e solte BtnA: explosao!",
+   "Dica: vela acesa e ponto de renascer",
+   "Dica: ha 3 baus escondidos pela cripta",
+   "Dica: no mapa, BtnB abre o Diario",
+   "Dica: 14 almas: final verdadeiro"},
+  {"Tip: hold A+B to open the world map",
+   "Tip: false wall in the Secret Tomb",
+   "Tip: Guardian fears 8+ lit souls",
+   "Tip: phone pad walks diagonally",
+   "Tip: signs tell the crypt's story",
+   "Tip: hold and release BtnA: explosion!",
+   "Tip: lit candles mark where you respawn",
+   "Tip: 3 chests hide across the crypt",
+   "Tip: on the map, BtnB opens the Diary",
+   "Tip: 14 souls reveal the true ending"},
+};
+static const char* LOADING_STAGES[N_LANGS][5] = {
+  {"abrindo os olhos...", "carregando o mundo...",
+   "contando as almas...", "afinando a trilha...",
+   "subindo o Wi-Fi do controle..."},
+  {"opening your eyes...", "loading the world...",
+   "counting the souls...", "tuning the soundtrack...",
+   "starting the controller Wi-Fi..."},
+};
+static const char* OBJECTIVES[N_LANGS][7][2] = {
+  {{"A cripta dorme em paz.", "Obrigado por jogar!"},
+   {"Final verdadeiro: reacenda", "as 14 almas e volte ao altar."},
+   {"Ache a chave de pedra no", "Tumulo Secreto (noroeste)."},
+   {"Abra a porta de pedra, a", "leste no caminho do cemiterio."},
+   {"Ache a chave do silencio no", "Santuario (nordeste da praca)."},
+   {"Reacenda almas: o Guardiao", "so cai com 8 chamas acesas."},
+   {"Derrote o Guardiao no trono:", "fuja da investida e golpeie."}},
+  {{"The crypt sleeps in peace.", "Thanks for playing!"},
+   {"True ending: relight all", "14 souls and return to the altar."},
+   {"Find the stone key in the", "Secret Tomb (northwest)."},
+   {"Open the stone door, east", "along the cemetery path."},
+   {"Find the silence key in the", "Sanctuary (northeast square)."},
+   {"Relight souls: the Guardian", "falls only with 8 flames lit."},
+   {"Defeat the Guardian: dodge", "his charge and strike back."}},
+};
+static const char* OBJECTIVE_ALTAR[N_LANGS][2] = {
+  {"Leve as almas ao altar", "do trono, a leste."},
+  {"Take the souls to the altar", "by the throne, to the east."},
+};
+
+struct UiStrings {
+  const char *contFmt, *start, *erase, *newGame, *chapters, *howTo;
+  const char *volumeFmt, *languageFmt, *wifiFmt;
+  const char *phoneConnected, *phoneNetwork, *menuHint, *helpTitle;
+  const char *loadingOpens, *loadingPreparing, *skipLoading;
+  const char *locked, *chaptersHint, *finalTrue, *final;
+  const char *mapTitle, *mapFmt, *crypt;
+  const char *diaryTitle, *diaryStatsFmt, *diaryLifeFmt, *yes, *no;
+  const char *diaryTimeFmt, *diaryRegionsFmt, *objective;
+  const char *diaryFooterTrue, *diaryFooter;
+  const char *hudSoulsFmt, *guardian, *pressContinue;
+  const char *immuneFmt, *guardianRetreated, *guardianCalls, *oneMoreHit;
+  const char *ghostFreed, *altarAsksFmt, *guardianProtects, *ghostsFreedFmt;
+  const char *candleCheckpoint, *lockedStone, *lockedSilence;
+  const char *soulsFearFmt, *allSoulsFmt, *soulRelitFmt;
+  const char *keyStone, *keySilence, *continuing;
+  const char *deathTitle, *deathCheckpoint, *deathCrypt;
+};
+static const UiStrings UI[N_LANGS] = {
+  { "Continuar  %d/%d", "Comecar", "Apagar save? A", "Novo jogo",
+    "Capitulos", "Como jogar", "Volume: %s", "Idioma: %s",
+    "WiFi controle: %s", "Celular conectado!",
+    "Celular: rede CRYPTBOUND-CTRL", "BtnB troca   BtnA confirma",
+    "COMO JOGAR", "a cripta se abre...", "preparando a cripta...",
+    "BtnA pula o loading", " [trancado]", "BtnB troca   BtnA joga",
+    "Final verdadeiro", "Final", "Mapa do Mundo - Cripta",
+    "%s %d/%d A volta B diario", "Cripta", "~ Diario da Vela ~",
+    "Almas %d/%d   Chaves %d/2   Baus %d/%d",
+    "Vida max %d   Bota de osso: %s", "sim", "nao",
+    "Tempo %lu:%02lu:%02lu   Mortes %u", "Regioes exploradas %d/%d",
+    "Objetivo:", "* final verdadeiro *  A volta  B mapa",
+    "A volta ao jogo   B mapa", "almas %d/%d", "GUARDIAO",
+    "BtnA continua", "Imune! Precisa de %d almas (tem %d)",
+    "O Guardiao recuou! O altar espera", "O Guardiao chama os mortos!",
+    "Mais um golpe!", "Fantasma libertado!",
+    "O altar pede %d almas (voce: %d)", "O Guardiao protege o altar!",
+    "%d fantasmas libertados!", "Vela acesa: ponto de renascer",
+    "Trancada: ache a chave de pedra",
+    "Trancada: ache a chave do silencio",
+    "%d almas! O Guardiao ja sente medo",
+    "Todas as %d almas! Va ao altar", "Alma reacendida! %d/%d",
+    "Chave de pedra! A porta a leste abre",
+    "Chave do silencio! O trono espera", "Continuando",
+    "A chama apagou...", "Voce renasce na ultima vela.",
+    "Mas a cripta espera voce." },
+  { "Continue  %d/%d", "Start", "Erase save? A", "New game",
+    "Chapters", "How to play", "Volume: %s", "Language: %s",
+    "WiFi controller: %s", "Phone connected!",
+    "Phone: CRYPTBOUND-CTRL net", "BtnB change  BtnA confirm",
+    "HOW TO PLAY", "the crypt opens...", "preparing the crypt...",
+    "BtnA skips loading", " [locked]", "BtnB change  BtnA play",
+    "True ending", "Ending", "World Map - The Crypt",
+    "%s %d/%d  A back  B diary", "Crypt", "~ Vela's Diary ~",
+    "Souls %d/%d  Keys %d/2  Chests %d/%d",
+    "Max health %d  Bone boot: %s", "yes", "no",
+    "Time %lu:%02lu:%02lu   Deaths %u", "Regions explored %d/%d",
+    "Objective:", "* true ending *  A back  B map",
+    "A back to game   B map", "souls %d/%d", "GUARDIAN",
+    "BtnA continue", "Immune! Needs %d souls (has %d)",
+    "Guardian fell back! Altar waits",
+    "The Guardian calls the dead!", "One more hit!",
+    "Ghost set free!", "The altar asks %d souls (you: %d)",
+    "The Guardian guards the altar!", "%d ghosts set free!",
+    "Candle lit: respawn point", "Locked: find the stone key",
+    "Locked: find the silence key",
+    "%d souls! The Guardian fears you now",
+    "All %d souls! Go to the altar", "Soul relit! %d/%d",
+    "Stone key! The east door opens",
+    "Silence key! The throne awaits", "Continuing",
+    "The flame died...", "You respawn at the last candle.",
+    "But the crypt waits for you." },
+};
+static const char* VOL_NAMES_I18N[N_LANGS][4] = {
+  {"mudo", "baixo", "medio", "alto"},
+  {"mute", "low", "medium", "high"},
+};
+static const UiStrings& ui() { return UI[sanitizeLang(language)]; }
+static bool isEn() { return sanitizeLang(language) == LANG_EN; }
+static const char* regionName(int i) {
+  if (i < 0 || i >= N_REGIONS) return ui().crypt;
+  return isEn() ? REGION_NAME_EN[i] : REGIONS[i].name;
+}
+static const char* zoneTitle(int i) {
+  if (i < 0) i = 0;
+  if (i >= N_ZONES) i = N_ZONES - 1;
+  return isEn() ? ZONE_TITLE_EN[i] : ZONE_TITLE[i];
+}
+static const char* introLine(int z, int line) {
+  if (z < 0) z = 0;
+  if (z >= N_ZONES) z = N_ZONES - 1;
+  if (line < 0) line = 0;
+  if (line > 4) line = 4;
+  return isEn() ? INTRO_EN[z][line] : INTRO[z][line];
+}
+static const char* outroLine(bool trueEnd, int line) {
+  if (line < 0) line = 0;
+  if (line > 4) line = 4;
+  if (isEn()) return trueEnd ? OUTRO_TRUE_EN[line] : OUTRO_EN[line];
+  return trueEnd ? OUTRO_TRUE[line] : OUTRO[line];
+}
+static const char* npcName(int i) {
+  if (i < 0) i = 0;
+  if (i > 2) i = 2;
+  return isEn() ? NPC_NAME_EN[i] : NPCS[i].name;
+}
+static const char* npcBaseLine(int i, int line) {
+  if (i < 0) i = 0;
+  if (i > 2) i = 2;
+  if (line < 0) line = 0;
+  if (line > 3) line = 3;
+  return isEn() ? NPC_LINES_EN[i][line] : NPCS[i].lines[line];
+}
+static const char* npcAfterLine(int i, int line) {
+  if (i < 0) i = 0;
+  if (i > 2) i = 2;
+  if (line < 0) line = 0;
+  if (line > 3) line = 3;
+  return isEn() ? NPC_AFTER_EN[i][line] : NPC_AFTER[i][line];
+}
+static const char* signTitle(int i) {
+  if (i < 0) i = 0;
+  if (i > 2) i = 2;
+  return isEn() ? SIGN_TITLE_EN[i] : SIGNS[i].title;
+}
+static const char* signLine(int i, int line) {
+  if (i < 0) i = 0;
+  if (i > 2) i = 2;
+  if (line < 0) line = 0;
+  if (line > 3) line = 3;
+  return isEn() ? SIGN_LINES_EN[i][line] : SIGNS[i].lines[line];
+}
+static const char* chestMsg(int i) {
+  if (i < 0) i = 0;
+  if (i >= N_CHESTS) i = N_CHESTS - 1;
+  return isEn() ? CHEST_MSG_EN[i] : CHESTS[i].msg;
+}
+
 // fantasmas: tile de origem (8 errantes; o 9o e o Guardiao, no trono;
 // os 2 ultimos sao invocados pelo Guardiao e nascem perto dele)
 static const int8_t GHOST_HOME[N_WANDER + 1][2] = {
@@ -502,23 +818,44 @@ box-shadow:0 7px 0 #33200a,inset 0 3px 5px #fff7;margin-top:34px}
 <div class="slits"><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
 <div class="ab">
-<div class="roundwrap"><div class="btn round" id="b" data-b="b">B</div><label>ANDAR</label></div>
-<div class="roundwrap"><div class="btn round" id="a" data-b="a">A</div><label>ACAO</label></div>
+<div class="roundwrap"><div class="btn round" id="b" data-b="b">B</div><label id="labelWalk">ANDAR</label></div>
+<div class="roundwrap"><div class="btn round" id="a" data-b="a">A</div><label id="labelAction">ACAO</label></div>
 </div>
 </div>
-<div class="foot">direcional explora (deslize o dedo; diagonais nos cantos) - A interage/ataca (segure para carregar) - B anda - START mapa - SELECT vibracao</div>
+<div class="foot" id="foot">direcional explora (deslize o dedo; diagonais nos cantos) - A interage/ataca (segure para carregar) - B anda - START mapa - SELECT vibracao</div>
 </div>
 <script>
 // Protocolo v0.4.0: o estado inteiro vai num bitmask (/s?m=..&n=..)
 // e repete a cada 180ms enquanto algo estiver apertado. Se o celular
 // sair da rede ou a pagina dormir, o jogo solta tudo sozinho.
 var vib=true,st=document.getElementById('status'),bits=0,last=0,ok=true,dpLast='';
+// Idioma do gamepad acompanha o menu do jogo (cookie + resposta /s)
+var T={pt:{title:'CRYPTBOUND - Controle Retro',conn:'CONECTADO - CRYPTBOUND-CTRL',
+ no:'SEM CONEXAO - VOLTE PARA A REDE CRYPTBOUND-CTRL',walk:'ANDAR',action:'ACAO',
+ vibOn:'VIBRACAO LIGADA',vibOff:'VIBRACAO DESLIGADA',
+ foot:'direcional explora (deslize o dedo; diagonais nos cantos) - A interage/ataca (segure para carregar) - B anda - START mapa - SELECT vibracao',
+ names:{up:'CIMA',down:'BAIXO',left:'ESQUERDA',right:'DIREITA',a:'A - ACAO',b:'B - ANDAR',start:'START - MAPA'}},
+en:{title:'CRYPTBOUND - Retro Controller',conn:'CONNECTED - CRYPTBOUND-CTRL',
+ no:'NO CONNECTION - REJOIN CRYPTBOUND-CTRL',walk:'WALK',action:'ACTION',
+ vibOn:'VIBRATION ON',vibOff:'VIBRATION OFF',
+ foot:'d-pad explores (slide your finger; diagonals in corners) - A interacts/attacks (hold to charge) - B walks - START map - SELECT vibration',
+ names:{up:'UP',down:'DOWN',left:'LEFT',right:'RIGHT',a:'A - ACTION',b:'B - WALK',start:'START - MAP'}}};
+var lang=(document.cookie.match(/cb_lang=(en|pt)/)||[])[1]||'pt';
+function applyLang(code){if(!T[code]||code===lang&&applyLang.done)return;lang=code;applyLang.done=true;
+ document.documentElement.lang=code==='en'?'en':'pt-BR';document.title=T[code].title;
+ document.getElementById('labelWalk').textContent=T[code].walk;
+ document.getElementById('labelAction').textContent=T[code].action;
+ document.getElementById('foot').textContent=T[code].foot;
+ st.textContent=ok?T[code].conn:T[code].no;}
+applyLang(lang);
 var B={up:1,down:2,left:4,right:8,a:16,b:32,start:64};
-var names={up:'CIMA',down:'BAIXO',left:'ESQUERDA',right:'DIREITA',a:'A - ACAO',b:'B - ANDAR',start:'START - MAPA'};
+function names(){return T[lang].names;}
 function push(){last=Date.now();
- fetch('/s?m='+bits+'&n='+(last%1000000000),{cache:'no-store'}).then(function(){
-  if(!ok){ok=true;st.textContent='CONECTADO - CRYPTBOUND-CTRL';}}).catch(function(){
-  ok=false;st.textContent='SEM CONEXAO - VOLTE PARA A REDE CRYPTBOUND-CTRL';});}
+ fetch('/s?m='+bits+'&n='+(last%1000000000),{cache:'no-store'})
+  .then(function(r){return r.text();}).then(function(code){
+  code=(code||'').trim();if(T[code])applyLang(code);
+  if(!ok){ok=true;st.textContent=T[lang].conn;}}).catch(function(){
+  ok=false;st.textContent=T[lang].no;});}
 function setBit(k,on){var o=bits;if(on)bits|=B[k];else bits&=~B[k];if(bits!==o)push();}
 setInterval(function(){if(bits||Date.now()-last>1500)push();},180);
 function buzz(){if(vib&&navigator.vibrate)navigator.vibrate(14);}
@@ -530,7 +867,7 @@ function dpSet(d){['up','down','left','right'].forEach(function(k){setBit(k,d.in
  cells.forEach(function(c){var cd=c.dataset.d.split(',');
   var on=d.length>0&&cd.every(function(k){return d.indexOf(k)>=0;})&&(cd.length===2?d.length===2:true);
   c.classList.toggle('on',on);});
- var key=d.join();if(key&&key!==dpLast){buzz();st.textContent=d.map(function(k){return names[k];}).join(' + ');}
+ var key=d.join();if(key&&key!==dpLast){buzz();st.textContent=d.map(function(k){return names()[k];}).join(' + ');}
  dpLast=key;}
 function dpMove(e){var r=dp.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
  if(Math.sqrt(x*x+y*y)<r.width*0.12){dpSet([]);return;}
@@ -544,7 +881,7 @@ dp.addEventListener('pointermove',function(e){if(e.pointerId===dpId){e.preventDe
 document.querySelectorAll('[data-b]').forEach(function(el){
  var k=el.dataset.b,id=null;
  el.addEventListener('pointerdown',function(e){e.preventDefault();if(id!==null)return;id=e.pointerId;
-  try{el.setPointerCapture(id);}catch(_){}el.classList.add('on');buzz();setBit(k,true);st.textContent=names[k];});
+  try{el.setPointerCapture(id);}catch(_){}el.classList.add('on');buzz();setBit(k,true);st.textContent=names()[k];});
  ['pointerup','pointercancel','lostpointercapture'].forEach(function(t){el.addEventListener(t,function(e){
   if(e.pointerId!==id)return;id=null;el.classList.remove('on');setBit(k,false);});});
 });
@@ -552,7 +889,7 @@ document.querySelectorAll('.btn').forEach(function(el){el.addEventListener('cont
 document.addEventListener('visibilitychange',function(){if(document.hidden){bits=0;push();}});
 var sel=document.getElementById('select');
 sel.addEventListener('pointerdown',function(e){e.preventDefault();sel.classList.add('on');
- vib=!vib;st.textContent='VIBRACAO '+(vib?'LIGADA':'DESLIGADA');buzz();});
+ vib=!vib;st.textContent=vib?T[lang].vibOn:T[lang].vibOff;buzz();});
 ['pointerup','pointercancel','pointerleave'].forEach(function(t){
  sel.addEventListener(t,function(){sel.classList.remove('on');});});
 push();
@@ -577,7 +914,7 @@ static void handleState() {
   vLastMs = millis();
   vLinked = true;
   webServer.sendHeader("Cache-Control", "no-store");
-  webServer.send(200, "text/plain", "ok");
+  webServer.send(200, "text/plain", LANG_CODES[sanitizeLang(language)]);
 }
 // protocolo antigo (v0.2-v0.3): um botao por pedido; mantido para
 // paginas que ficaram abertas no celular durante a atualizacao
@@ -593,9 +930,17 @@ static void handleInput() {
   else if (b == "start") vStart = s;
   vLastMs = millis();
   vLinked = true;
-  webServer.send(200, "text/plain", "ok");
+  webServer.send(200, "text/plain", LANG_CODES[sanitizeLang(language)]);
 }
-static void handleRoot() { webServer.send_P(200, "text/html", GAMEPAD_HTML); }
+static void handleRoot() {
+  // cookie p/ a pagina ja abrir no idioma do jogo; /s mantem atualizado
+  char cookie[40];
+  snprintf(cookie, sizeof(cookie), "cb_lang=%s; Path=/; SameSite=Lax",
+           LANG_CODES[sanitizeLang(language)]);
+  webServer.sendHeader("Set-Cookie", cookie);
+  webServer.sendHeader("Cache-Control", "no-store");
+  webServer.send_P(200, "text/html", GAMEPAD_HTML);
+}
 static void handleNotFound() {  // portal cativo: tudo cai no controle
   webServer.sendHeader("Location", "http://192.168.4.1/", true);
   webServer.send(302, "text/plain", "");
@@ -1056,6 +1401,7 @@ static void saveProgress() {
   prefs.putFloat("cpx", cpX);
   prefs.putFloat("cpy", cpY);
   prefs.putBool("truend", finishedTrue);
+  prefs.putUChar("lang", sanitizeLang(language));  // v0.5.0
   prefs.end();
 }
 static void loadProgress() {
@@ -1065,6 +1411,7 @@ static void loadProgress() {
   flamesMask = prefs.getUInt("flames", 0);
   keysMask = prefs.getUChar("keys", 0);
   finished = prefs.getBool("finished", false);
+  language = sanitizeLang(prefs.getUChar("lang", LANG_PT));
   soundOn = prefs.getBool("sound", true);
   wifiOn = prefs.getBool("wifi", true);
   if (ver >= 2) {
@@ -1098,6 +1445,9 @@ static void loadProgress() {
   if (volumeLvl > 3) volumeLvl = 2;
   if (maxLives < 3 || maxLives > MAX_LIVES) maxLives = 3;
   flamesMask &= (1u << TOTAL_FLAMES) - 1;
+  keysMask &= 0x03;
+  visitedMask &= (uint16_t)((1u << N_REGIONS) - 1);
+  chestsMask &= (uint8_t)((1u << N_CHESTS) - 1);
   if (px < TILE || px > WORLD_W - TILE || py < TILE || py > WORLD_H - TILE) {
     px = ZONE_SPAWN[0][0] * TILE + TILE / 2;
     py = ZONE_SPAWN[0][1] * TILE + TILE / 2;
@@ -1105,7 +1455,7 @@ static void loadProgress() {
   if (cpX < TILE || cpX > WORLD_W - TILE || cpY < TILE || cpY > WORLD_H - TILE)
     cpX = cpY = -1;
 }
-static void resetProgress() {  // novo jogo: zera tudo menos som/Wi-Fi
+static void resetProgress() {  // novo jogo: mantem som/Wi-Fi/idioma
   flamesMask = 0; keysMask = 0; visitedMask = 0;
   unlockedZone = 0; finished = false; finishedTrue = false;
   chestsMask = 0; hasBoot = false; maxLives = 3;
@@ -1704,31 +2054,33 @@ static void drawMenu() {
   gfx.setTextSize(1);
   gfx.setTextColor(C_FLAME);
   gfx.drawString("Souls of the Hollow Crypt", 120, 40);
-  gfx.fillRoundRect(58, 48, 124, 78, 7, RGB565(6, 7, 8));
-  gfx.drawRoundRect(58, 48, 124, 78, 7, RGB565(58, 60, 58));
-  static const char* VOL_NAMES[4] = {"mudo", "baixo", "medio", "alto"};
-  for (int i = 0; i < 6; i++) {
-    int y = 56 + i * 12;
+  gfx.fillRoundRect(50, 46, 140, 80, 7, RGB565(6, 7, 8));
+  gfx.drawRoundRect(50, 46, 140, 80, 7, RGB565(58, 60, 58));
+  for (int i = 0; i < 7; i++) {
+    int y = 53 + i * 11;
     bool sel = (menuSel == i);
-    if (sel) gfx.fillRoundRect(64, y - 6, 112, 12, 4, RGB565(62, 17, 21));
+    if (sel) gfx.fillRoundRect(56, y - 5, 128, 11, 4, RGB565(62, 17, 21));
     gfx.setTextColor(sel ? C_BONE : C_MUTED);
-    char buf[28];
+    char buf[32];
     switch (i) {
       case 0:
         if (hasProgress())
-          snprintf(buf, sizeof(buf), "Continuar  %d/%d", flamesTotal(), TOTAL_FLAMES);
-        else snprintf(buf, sizeof(buf), "Comecar");
+          snprintf(buf, sizeof(buf), ui().contFmt, flamesTotal(), TOTAL_FLAMES);
+        else snprintf(buf, sizeof(buf), "%s", ui().start);
         break;
       case 1:
         if (millis() < newGameArmUntil) {
           gfx.setTextColor(C_EYE);
-          snprintf(buf, sizeof(buf), "Apagar save? A");
-        } else snprintf(buf, sizeof(buf), "Novo jogo");
+          snprintf(buf, sizeof(buf), "%s", ui().erase);
+        } else snprintf(buf, sizeof(buf), "%s", ui().newGame);
         break;
-      case 2: snprintf(buf, sizeof(buf), "Capitulos"); break;
-      case 3: snprintf(buf, sizeof(buf), "Como jogar"); break;
-      case 4: snprintf(buf, sizeof(buf), "Volume: %s", VOL_NAMES[volumeLvl & 3]); break;
-      default: snprintf(buf, sizeof(buf), "WiFi controle: %s", wifiOn ? "ON" : "OFF");
+      case 2: snprintf(buf, sizeof(buf), "%s", ui().chapters); break;
+      case 3: snprintf(buf, sizeof(buf), "%s", ui().howTo); break;
+      case 4: snprintf(buf, sizeof(buf), ui().volumeFmt,
+                       VOL_NAMES_I18N[sanitizeLang(language)][volumeLvl & 3]); break;
+      case 5: snprintf(buf, sizeof(buf), ui().languageFmt,
+                       LANG_NAMES[sanitizeLang(language)]); break;
+      default: snprintf(buf, sizeof(buf), ui().wifiFmt, wifiOn ? "ON" : "OFF");
     }
     gfx.drawString(buf, 120, y);
   }
@@ -1736,10 +2088,10 @@ static void drawMenu() {
   drawBattery(SCR_W - 20, 4);
   gfx.setTextColor(C_BONE);
   if (wifiRunning)
-    gfx.drawString(vLinked ? "Celular conectado!" : "Celular: rede CRYPTBOUND-CTRL",
+    gfx.drawString(vLinked ? ui().phoneConnected : ui().phoneNetwork,
                    120, 130);
   else
-    gfx.drawString("BtnB troca   BtnA confirma", 120, 130);
+    gfx.drawString(ui().menuHint, 120, 130);
 }
 
 // ---------- Ajuda: como jogar / controle pelo celular (v0.3.1) ----------
@@ -1755,25 +2107,14 @@ static void drawHelp() {
   gfx.setTextDatum(middle_center);
   gfx.setTextSize(2);
   gfx.setTextColor(C_BONE);
-  gfx.drawString("COMO JOGAR", 120, 15);
+  gfx.drawString(ui().helpTitle, 120, 15);
   gfx.setTextSize(1);
-  struct { const char* t; uint16_t c; } lines[] = {
-    {"PELO CELULAR (WiFi)", C_FLAME2},
-    {"1. Menu: WiFi controle ON", C_BONE},
-    {"2. No celular, conecte na rede", C_BONE},
-    {"CRYPTBOUND-CTRL (sem senha)", C_GOLD},
-    {"3. O portal abre sozinho;", C_BONE},
-    {"se nao abrir: 192.168.4.1", C_BONE},
-    {"Direcional anda (8 direcoes)", C_MUTED},
-    {"A age (segure: carrega)  B anda", C_MUTED},
-    {"START abre o mapa e o diario", C_MUTED},
-    {"SEM CELULAR: B gira/anda", C_FLAME},
-    {"A age/ataca (mira sozinho) A+B mapa", C_FLAME},
-    {"BtnA volta ao menu", C_BONE_D},
-  };
+  static const uint16_t lineCols[12] = {
+    C_FLAME2, C_BONE, C_BONE, C_GOLD, C_BONE, C_BONE,
+    C_MUTED, C_MUTED, C_MUTED, C_FLAME, C_FLAME, C_BONE_D};
   for (int i = 0; i < 12; i++) {
-    gfx.setTextColor(lines[i].c);
-    gfx.drawString(lines[i].t, 120, 30 + i * 8 + (i > 0 ? 2 : 0));
+    gfx.setTextColor(lineCols[i]);
+    gfx.drawString(HELP_LINES[sanitizeLang(language)][i], 120, 30 + i * 8 + (i > 0 ? 2 : 0));
   }
 }
 
@@ -1782,19 +2123,7 @@ static void drawHelp() {
 // surgindo, velas acendendo, Vela andando sobre a barra, etapas reais
 // (mundo/almas/som/Wi-Fi executadas ao cruzar cada limiar) e dicas,
 // sincronizado com a intro SONG_LOADING. Transicoes: versao curta.
-static const char* LOADING_TIPS[] = {
-  "Dica: segurar A+B abre o mapa do mundo",
-  "Dica: ha uma parede falsa no Tumulo Secreto",
-  "Dica: o Guardiao teme chamas acesas (8+ almas)",
-  "Dica: no celular, o direcional anda em diagonais",
-  "Dica: placas contam a historia da cripta",
-  "Dica: segure e solte BtnA: explosao!",
-  "Dica: velas acesas marcam onde voce renasce",
-  "Dica: ha 3 baus escondidos pela cripta",
-  "Dica: no mapa, BtnB abre o Diario",
-  "Dica: 14 almas revelam o final verdadeiro",
-};
-static const int N_TIPS = sizeof(LOADING_TIPS) / sizeof(LOADING_TIPS[0]);
+static const int N_TIPS = 10;
 static uint16_t lerpCol(uint16_t a, uint16_t b, float t) {
   if (t < 0) t = 0;
   if (t > 1) t = 1;
@@ -1925,20 +2254,16 @@ static void drawLoading() {
     gfx.drawString(loadingTitle, 120, 44);
     gfx.setTextSize(1);
     gfx.setTextColor(C_FLAME);
-    gfx.drawString("a cripta se abre...", 120, 64);
+    gfx.drawString(ui().loadingOpens, 120, 64);
     drawCandleLit(36, 92, p > 0.3f);
     drawCandleLit(204, 92, p > 0.6f);
   }
   // etapa atual + porcentagem
-  static const char* STAGES[5] = {
-    "abrindo os olhos...", "carregando o mundo...",
-    "contando as almas...", "afinando a trilha...",
-    "subindo o Wi-Fi do controle..."};
   gfx.setTextSize(1);
   gfx.setTextDatum(middle_center);
   gfx.setTextColor(C_MUTED);
-  gfx.drawString(loadingBoot ? STAGES[loadingStage]
-                                    : "preparando a cripta...", 120, 100);
+  gfx.drawString(loadingBoot ? LOADING_STAGES[sanitizeLang(language)][loadingStage > 4 ? 4 : loadingStage]
+                                    : ui().loadingPreparing, 120, 100);
   // barra elegante + Vela andando sobre ela
   gfx.fillRoundRect(24, 108, 192, 7, 3, RGB565(16, 18, 18));
   gfx.drawRoundRect(24, 108, 192, 7, 3, RGB565(58, 60, 58));
@@ -1956,10 +2281,10 @@ static void drawLoading() {
   gfx.setTextDatum(middle_center);
   gfx.setTextColor(C_BONE_D);
   if (loadingBoot && elapsed > 2600 && (elapsed / 2400) % 2 == 1)
-    gfx.drawString("BtnA pula o loading", 120, 121);
+    gfx.drawString(ui().skipLoading, 120, 121);
   else
     gfx.drawString(
-        LOADING_TIPS[(loadingStartMs / 977 + elapsed / 2400) % N_TIPS], 120, 121);
+        TIPS_I18N[sanitizeLang(language)][(loadingStartMs / 977 + elapsed / 2400) % N_TIPS], 120, 121);
 }
 
 static void drawChapters() {
@@ -1970,7 +2295,7 @@ static void drawChapters() {
   gfx.setTextDatum(middle_center);
   gfx.setTextSize(2);
   gfx.setTextColor(C_BONE);
-  gfx.drawString("Capitulos", 120, 28);
+  gfx.drawString(ui().chapters, 120, 28);
   gfx.setTextSize(1);
   for (int i = 0; i < N_ZONES; i++) {
     int y = 56 + i * 22;
@@ -1979,11 +2304,11 @@ static void drawChapters() {
     if (sel) gfx.fillRoundRect(24, y - 9, 192, 18, 5, RGB565(62, 17, 21));
     gfx.setTextColor(locked ? RGB565(82, 82, 78) : (sel ? C_BONE : C_MUTED));
     char buf[52];
-    snprintf(buf, sizeof(buf), "%s%s", ZONE_TITLE[i], locked ? " [trancado]" : "");
+    snprintf(buf, sizeof(buf), "%s%s", zoneTitle(i), locked ? ui().locked : "");
     gfx.drawString(buf, 120, y);
   }
   gfx.setTextColor(C_BONE);
-  gfx.drawString("BtnB troca   BtnA joga", 120, 128);
+  gfx.drawString(ui().chaptersHint, 120, 128);
 }
 
 static void drawDialogBox(const char* title, const char* line, uint16_t accent) {
@@ -2024,10 +2349,10 @@ static void drawCutscene() {
   gfx.setTextColor(C_GOLD);
   if (cutLine > 4) cutLine = 4;  // blindagem: nunca le fora das falas
   bool trueEnd = cutIsOutro && finishedTrue;
-  gfx.drawString(cutIsOutro ? (trueEnd ? "Final verdadeiro" : "Final")
-                            : ZONE_TITLE[z], 120, 14);
-  const char* line = cutIsOutro ? (trueEnd ? OUTRO_TRUE[cutLine] : OUTRO[cutLine])
-                                : INTRO[z][cutLine];
+  gfx.drawString(cutIsOutro ? (trueEnd ? ui().finalTrue : ui().final)
+                            : zoneTitle(z), 120, 14);
+  const char* line = cutIsOutro ? outroLine(trueEnd, cutLine)
+                                : introLine(z, cutLine);
   drawDialogBox(nullptr, line, C_FLAME);
 }
 
@@ -2049,7 +2374,7 @@ static void drawMap() {
   gfx.setTextDatum(middle_center);
   gfx.setTextSize(1);
   gfx.setTextColor(C_BONE);
-  gfx.drawString("Mapa do Mundo - Cripta", 120, 8);
+  gfx.drawString(ui().mapTitle, 120, 8);
   const int s = 3;  // 64x40 tiles -> 192x120 px
   const int ox = (SCR_W - MAP_W * s) / 2, oy = 14;
   // nevoa de guerra: regioes nunca visitadas ficam no escuro
@@ -2093,8 +2418,8 @@ static void drawMap() {
     gfx.fillCircle(ox + (int)(px / TILE) * s + 1,
                           oy + (int)(py / TILE) * s + 1, 2, C_EYE);
   char buf[64];
-  snprintf(buf, sizeof(buf), "%s %d/%d  A volta  B diario",
-           curRegion >= 0 ? REGIONS[curRegion].name : "Cripta",
+  snprintf(buf, sizeof(buf), ui().mapFmt,
+           regionName(curRegion),
            flamesTotal(), TOTAL_FLAMES);
   gfx.setTextColor(C_GOLD);
   gfx.drawString(buf, 120, 130);
@@ -2112,41 +2437,40 @@ static void drawDiary() {
   gfx.setTextDatum(middle_center);
   gfx.setTextSize(1);
   gfx.setTextColor(C_GOLD);
-  gfx.drawString("~ Diario da Vela ~", 120, 13);
+  gfx.drawString(ui().diaryTitle, 120, 13);
   gfx.setTextDatum(middle_left);
   char buf[48];
   gfx.setTextColor(C_BONE);
-  gfx.drawString(ZONE_TITLE[curZone], 14, 30);
-  snprintf(buf, sizeof(buf), "Almas %d/%d   Chaves %d/2   Baus %d/%d",
+  gfx.drawString(zoneTitle(curZone), 14, 30);
+  snprintf(buf, sizeof(buf), ui().diaryStatsFmt,
            flamesTotal(), TOTAL_FLAMES,
            (keysMask & 1) + ((keysMask >> 1) & 1), chestsTotal(), N_CHESTS);
   gfx.setTextColor(C_FLAME);
   gfx.drawString(buf, 14, 42);
-  snprintf(buf, sizeof(buf), "Vida max %d   Bota de osso: %s",
-           maxLives, hasBoot ? "sim" : "nao");
+  snprintf(buf, sizeof(buf), ui().diaryLifeFmt,
+           maxLives, hasBoot ? ui().yes : ui().no);
   gfx.setTextColor(C_BONE_D);
   gfx.drawString(buf, 14, 53);
   uint32_t t = playSeconds;
-  snprintf(buf, sizeof(buf), "Tempo %lu:%02lu:%02lu   Mortes %u",
+  snprintf(buf, sizeof(buf), ui().diaryTimeFmt,
            (unsigned long)(t / 3600), (unsigned long)((t / 60) % 60),
            (unsigned long)(t % 60), (unsigned)deaths);
   gfx.drawString(buf, 14, 64);
   int regs = 0;
   for (int i = 0; i < N_REGIONS; i++) if (visitedMask & (1u << i)) regs++;
-  snprintf(buf, sizeof(buf), "Regioes exploradas %d/%d", regs, N_REGIONS);
+  snprintf(buf, sizeof(buf), ui().diaryRegionsFmt, regs, N_REGIONS);
   gfx.drawString(buf, 14, 75);
   gfx.drawFastHLine(14, 84, 212, RGB565(72, 58, 38));
   const char *l1, *l2;
   objectiveText(l1, l2);
   gfx.setTextColor(C_FLAME2);
-  gfx.drawString("Objetivo:", 14, 93);
+  gfx.drawString(ui().objective, 14, 93);
   gfx.setTextColor(C_BONE);
   gfx.drawString(l1, 14, 104);
   gfx.drawString(l2, 14, 114);
   gfx.setTextDatum(middle_center);
   gfx.setTextColor(C_MUTED);
-  gfx.drawString(finishedTrue ? "* final verdadeiro *  A volta  B mapa"
-                              : "A volta ao jogo   B mapa", 120, 125);
+  gfx.drawString(finishedTrue ? ui().diaryFooterTrue : ui().diaryFooter, 120, 125);
 }
 
 static int chestsTotal() {
@@ -2298,7 +2622,7 @@ static void drawPlay() {
   gfx.setTextDatum(middle_left);
   gfx.setTextSize(1);
   char buf[40];
-  snprintf(buf, sizeof(buf), "almas %d/%d", flamesTotal(), TOTAL_FLAMES);
+  snprintf(buf, sizeof(buf), ui().hudSoulsFmt, flamesTotal(), TOTAL_FLAMES);
   gfx.setTextColor(C_FLAME);
   gfx.drawString(buf, hx, 9);
   hx += 76;
@@ -2324,7 +2648,7 @@ static void drawPlay() {
     gfx.fillRoundRect(50, SCR_H - 14, 140, 11, 3, RGB565(6, 7, 8));
     gfx.setTextDatum(middle_left);
     gfx.setTextColor(C_GOLD);
-    gfx.drawString("GUARDIAO", 54, SCR_H - 8);
+    gfx.drawString(ui().guardian, 54, SCR_H - 8);
     for (int i = 0; i < GUARDIAN_HP; i++) {
       int bx = 108 + i * 26;
       gfx.drawRect(bx, SCR_H - 12, 24, 7, C_BONE_D);
@@ -2356,7 +2680,7 @@ static void drawMessage(const char* title, const char* sub, uint16_t col) {
   gfx.setTextSize(1);
   gfx.setTextColor(C_BONE);
   gfx.drawString(sub, 120, 98);
-  gfx.drawString("BtnA continua", 120, 118);
+  gfx.drawString(ui().pressContinue, 120, 118);
 }
 
 // ---------- Logica ----------
@@ -2431,7 +2755,7 @@ static void damageGhost(int i, bool fromNova) {
       if (millis() - guardianMsgMs > 1500) {
         guardianMsgMs = millis();
         char buf[44];
-        snprintf(buf, sizeof(buf), "Imune! Precisa de %d almas (tem %d)",
+        snprintf(buf, sizeof(buf), ui().immuneFmt,
                  FLAMES_FOR_THRONE, flamesTotal());
         showToast(buf);
       }
@@ -2460,7 +2784,7 @@ static void damageGhost(int i, bool fromNova) {
       burst(g.x, g.y - 8, C_GOLD, 16);
       burst(g.x, g.y - 8, C_GHOST, 12);
       playFanfare(SONG_FAN_BOSS);
-      showToast("O Guardiao recuou! O altar espera");
+      showToast(ui().guardianRetreated);
       for (int k = GUARDIAN + 1; k < MAX_GHOST; k++) ghosts[k].alive = false;
     } else {
       // invoca um fantasma de sangue a cada golpe sofrido
@@ -2474,15 +2798,14 @@ static void damageGhost(int i, bool fromNova) {
         m.invulnUntil = millis() + 500;
         burst(m.x, m.y - 8, C_BLOOD, 8);
       }
-      showToast(g.hp == 2 ? "O Guardiao chama os mortos!"
-                          : "Mais um golpe!");
+      showToast(g.hp == 2 ? ui().guardianCalls : ui().oneMoreHit);
     }
     return;
   }
   g.alive = false;
   sfxPlay(SFX_GHOST_FREED);
   burst(g.x, g.y - 8, C_GHOST, 10);
-  if (!fromNova) showToast("Fantasma libertado!");
+  if (!fromNova) showToast(ui().ghostFreed);
   // as vezes deixa um coracao quando a Vela esta ferida
   if (lives < maxLives && ((millis() / 16 + i) % 3) == 0)
     spawnHeart(g.x, g.y);
@@ -2514,7 +2837,7 @@ static bool npcProgressed(int i) {
   return flamesTotal() >= FLAMES_FOR_THRONE;
 }
 static const char* npcLine(int i, int line) {
-  return npcProgressed(i) ? NPC_AFTER[i][line] : NPCS[i].lines[line];
+  return npcProgressed(i) ? npcAfterLine(i, line) : npcBaseLine(i, line);
 }
 
 static void openChest(int i) {
@@ -2528,7 +2851,7 @@ static void openChest(int i) {
   }
   sfxPlay(SFX_CHEST);
   burst(c.tx * TILE + 8, c.ty * TILE + 4, C_GOLD, 12);
-  showToast(c.msg);
+  showToast(chestMsg(i));
   saveProgress();
 }
 
@@ -2578,12 +2901,12 @@ static bool interactOrAttack() {
   if (dist2(px, py, ax, ay) < 30 * 30 && !guardianNear) {
     if (flamesTotal() < FLAMES_FOR_THRONE) {
       char buf[44];
-      snprintf(buf, sizeof(buf), "O altar pede %d almas (voce: %d)",
+      snprintf(buf, sizeof(buf), ui().altarAsksFmt,
                FLAMES_FOR_THRONE, flamesTotal());
       showToast(buf);
       sfxPlay(SFX_ALTAR_DENIED);
     } else if (ghosts[GUARDIAN].alive) {
-      showToast("O Guardiao protege o altar!");
+      showToast(ui().guardianProtects);
       sfxPlay(SFX_ALTAR_DENIED);
     } else {
       finished = true;
@@ -2627,10 +2950,10 @@ static void releaseNova() {
   }
   if (freed > 1) {
     char buf[44];
-    snprintf(buf, sizeof(buf), "%d fantasmas libertados!", freed);
+    snprintf(buf, sizeof(buf), ui().ghostsFreedFmt, freed);
     showToast(buf);
   } else if (freed == 1) {
-    showToast("Fantasma libertado!");
+    showToast(ui().ghostFreed);
   }
 }
 
@@ -2748,7 +3071,7 @@ static void checkCandles() {
       cpX = px; cpY = py;
       sfxPlay(SFX_CANDLE);
       burst(tx * TILE + 8, ty * TILE + 2, C_FLAME2, 8);
-      showToast("Vela acesa: ponto de renascer");
+      showToast(ui().candleCheckpoint);
       saveProgress();
       return;
     }
@@ -2806,8 +3129,7 @@ static void updatePlay() {
       int ty = (int)((py + my * 12) / TILE);
       char c = tileAt(tx, ty);
       if ((c == 'D' || c == 'E') && millis() > toastUntil) {
-        showToast(c == 'D' ? "Trancada: ache a chave de pedra"
-                           : "Trancada: ache a chave do silencio");
+        showToast(c == 'D' ? ui().lockedStone : ui().lockedSilence);
         sfxPlay(SFX_DOOR_LOCKED);
       }
     }
@@ -2847,11 +3169,11 @@ static void updatePlay() {
       char buf[44];
       int t = flamesTotal();
       if (t == FLAMES_FOR_THRONE)
-        snprintf(buf, sizeof(buf), "%d almas! O Guardiao ja sente medo", t);
+        snprintf(buf, sizeof(buf), ui().soulsFearFmt, t);
       else if (t == TOTAL_FLAMES)
-        snprintf(buf, sizeof(buf), "Todas as %d almas! Va ao altar", t);
+        snprintf(buf, sizeof(buf), ui().allSoulsFmt, t);
       else
-        snprintf(buf, sizeof(buf), "Alma reacendida! %d/%d", t, TOTAL_FLAMES);
+        snprintf(buf, sizeof(buf), ui().soulRelitFmt, t, TOTAL_FLAMES);
       showToast(buf);
       saveProgress();
     }
@@ -2864,8 +3186,7 @@ static void updatePlay() {
       keysMask |= (1u << k);
       playFanfare(SONG_FAN_KEY);
       burst(kx, ky - 6, C_GOLD, 11);
-      showToast(k == 0 ? "Chave de pedra! A porta a leste abre"
-                       : "Chave do silencio! O trono espera");
+      showToast(k == 0 ? ui().keyStone : ui().keySilence);
       saveProgress();
     }
   }
@@ -2901,7 +3222,7 @@ static void updatePlay() {
       saveProgress();
       if (r == 0 || r == 1) playFanfare(SONG_FAN_SECRET);  // segredo!
     }
-    showToast(REGIONS[r].name);
+    showToast(regionName(r));
   }
   uint8_t z = zoneAt(px);
   if (z != curZone) {
@@ -2921,14 +3242,21 @@ static void updatePlay() {
 // objetivo atual (Diario da Vela): duas linhas curtas
 static void objectiveText(const char*& l1, const char*& l2) {
   int t = flamesTotal();
-  if (finishedTrue) { l1 = "A cripta dorme em paz."; l2 = "Obrigado por jogar!"; }
-  else if (finished) { l1 = "Final verdadeiro: reacenda"; l2 = "as 14 almas e volte ao altar."; }
-  else if (!(keysMask & 1)) { l1 = "Ache a chave de pedra no"; l2 = "Tumulo Secreto (noroeste)."; }
-  else if (unlockedZone < 1) { l1 = "Abra a porta de pedra, a"; l2 = "leste no caminho do cemiterio."; }
-  else if (!(keysMask & 2)) { l1 = "Ache a chave do silencio no"; l2 = "Santuario (nordeste da praca)."; }
-  else if (t < FLAMES_FOR_THRONE) { l1 = "Reacenda almas: o Guardiao"; l2 = "so cai com 8 chamas acesas."; }
-  else if (ghosts[GUARDIAN].alive) { l1 = "Derrote o Guardiao no trono:"; l2 = "fuja da investida e golpeie."; }
-  else { l1 = "Leve as almas ao altar"; l2 = "do trono, a leste."; }
+  int idx;
+  if (finishedTrue) idx = 0;
+  else if (finished) idx = 1;
+  else if (!(keysMask & 1)) idx = 2;
+  else if (unlockedZone < 1) idx = 3;
+  else if (!(keysMask & 2)) idx = 4;
+  else if (t < FLAMES_FOR_THRONE) idx = 5;
+  else if (ghosts[GUARDIAN].alive) idx = 6;
+  else {
+    l1 = OBJECTIVE_ALTAR[sanitizeLang(language)][0];
+    l2 = OBJECTIVE_ALTAR[sanitizeLang(language)][1];
+    return;
+  }
+  l1 = OBJECTIVES[sanitizeLang(language)][idx][0];
+  l2 = OBJECTIVES[sanitizeLang(language)][idx][1];
 }
 
 // ---------- Setup / loop ----------
@@ -2996,13 +3324,13 @@ static void continueGame() {
   curZone = zoneAt(px);
   curRegion = regionAt(px, py);
   camX = px - SCR_W / 2; camY = py - SCR_H / 2; clampCam();
-  showToast(curRegion >= 0 ? REGIONS[curRegion].name : "Cripta");
-  beginLoading(false, ST_PLAY, "Continuando");
+  showToast(regionName(curRegion));
+  beginLoading(false, ST_PLAY, ui().continuing);
 }
 static void newGame() {
   resetProgress();
   startZone(0, true);
-  beginLoading(false, ST_CUTSCENE, ZONE_TITLE[0]);
+  beginLoading(false, ST_CUTSCENE, zoneTitle(0));
 }
 
 void loop() {
@@ -3024,8 +3352,8 @@ void loop() {
       break;
 
     case ST_MENU:
-      if (inB || inDown) { menuSel = (menuSel + 1) % 6; sfxPlay(SFX_MENU_MOVE); newGameArmUntil = 0; }
-      if (inUp) { menuSel = (menuSel + 5) % 6; sfxPlay(SFX_MENU_MOVE); newGameArmUntil = 0; }
+      if (inB || inDown) { menuSel = (menuSel + 1) % 7; sfxPlay(SFX_MENU_MOVE); newGameArmUntil = 0; }
+      if (inUp) { menuSel = (menuSel + 6) % 7; sfxPlay(SFX_MENU_MOVE); newGameArmUntil = 0; }
       if (inA) {
         if (menuSel == 0) {  // continuar de onde parou (posicao salva)
           sfxPlay(SFX_MENU_OK);
@@ -3057,6 +3385,10 @@ void loop() {
             if (curSong == SONG_NONE) startSong(SONG_MENU);
             sfxPlay(SFX_MENU_OK);
           }
+        } else if (menuSel == 5) {  // idioma: aplica na hora e salva
+          language = (uint8_t)((sanitizeLang(language) + 1) % N_LANGS);
+          saveProgress();
+          sfxPlay(SFX_MENU_OK);
         } else {
           sfxPlay(SFX_MENU_OK);
           wifiOn = !wifiOn;
@@ -3081,7 +3413,7 @@ void loop() {
       if (inUp) { chapterSel = (chapterSel + N_ZONES - 1) % N_ZONES; sfxPlay(SFX_MENU_MOVE); }
       if (inStart) { sfxPlay(SFX_MENU_BACK); state = ST_MENU; drawMenu(); break; }
       if (inA) {
-        if (chapterSel <= unlockedZone) { sfxPlay(SFX_MENU_OK); startZone(chapterSel, true); beginLoading(false, ST_CUTSCENE, ZONE_TITLE[chapterSel]); }
+        if (chapterSel <= unlockedZone) { sfxPlay(SFX_MENU_OK); startZone(chapterSel, true); beginLoading(false, ST_CUTSCENE, zoneTitle(chapterSel)); }
         else sfxPlay(SFX_LOCKED);
       }
       if (state == ST_LOADING) drawLoading(); else drawChapters();
@@ -3107,13 +3439,13 @@ void loop() {
         if (++dialogLine >= 4) state = ST_PLAY;
       }
       drawPlay();
-      if (dialogLine < 4 && dialogIdx >= 0) {
+      if (dialogLine < 4 && dialogIdx >= 0 && dialogIdx < 3) {
         if (dialogKind == 0)
-          drawDialogBox(NPCS[dialogIdx].name, npcLine(dialogIdx, dialogLine),
+          drawDialogBox(npcName(dialogIdx), npcLine(dialogIdx, dialogLine),
                         C_FLAME);
         else
-          drawDialogBox(SIGNS[dialogIdx].title,
-                        SIGNS[dialogIdx].lines[dialogLine], C_GOLD);
+          drawDialogBox(signTitle(dialogIdx),
+                        signLine(dialogIdx, dialogLine), C_GOLD);
       }
       break;
 
@@ -3151,22 +3483,22 @@ void loop() {
       }
       if (state == ST_MAP) drawMap();
       else if (state == ST_DEAD)
-        drawMessage("A chama apagou...", cpX > 0 ? "Voce renasce na ultima vela."
-                                                 : "Mas a cripta espera voce.", C_BLOOD);
+        drawMessage(ui().deathTitle, cpX > 0 ? ui().deathCheckpoint
+                                                 : ui().deathCrypt, C_BLOOD);
       else if (state == ST_CUTSCENE) drawCutscene();
       else drawPlay();
-      if (state == ST_DIALOG && dialogIdx >= 0) {
+      if (state == ST_DIALOG && dialogIdx >= 0 && dialogIdx < 3) {
         if (dialogKind == 0)
-          drawDialogBox(NPCS[dialogIdx].name, npcLine(dialogIdx, 0), C_FLAME);
+          drawDialogBox(npcName(dialogIdx), npcLine(dialogIdx, 0), C_FLAME);
         else
-          drawDialogBox(SIGNS[dialogIdx].title, SIGNS[dialogIdx].lines[0], C_GOLD);
+          drawDialogBox(signTitle(dialogIdx), signLine(dialogIdx, 0), C_GOLD);
       }
       break;
     }
 
     case ST_DEAD:
-      drawMessage("A chama apagou...", cpX > 0 ? "Voce renasce na ultima vela."
-                                               : "Mas a cripta espera voce.", C_BLOOD);
+      drawMessage(ui().deathTitle, cpX > 0 ? ui().deathCheckpoint
+                                               : ui().deathCrypt, C_BLOOD);
       if (inA && millis() - stateMs > 600) respawn();
       break;
   }
