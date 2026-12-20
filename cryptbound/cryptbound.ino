@@ -58,6 +58,10 @@
 #include <WiFi.h>
 #include <DNSServer.h>
 #include <WebServer.h>
+
+// Declaracao antecipada: o pre-processador do Arduino gera prototipos
+// no topo do sketch e ui() retorna UiStrings& (definido mais abaixo).
+struct UiStrings;
 #include <math.h>
 #include <string.h>
 
