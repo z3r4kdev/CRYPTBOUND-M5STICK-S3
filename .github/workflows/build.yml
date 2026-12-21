@@ -19,6 +19,8 @@ jobs:
           g++ -std=c++17 -Wall -Wextra -O1 -g -fsanitize=address,undefined \
             -I tests/stubs tests/test_logic.cpp -o test_logic
           ./test_logic
+      - name: Prototipos do Arduino (tipos declarados antes da 1a funcao)
+        run: python3 scripts/check_prototypes.py
 
   render:
     # as imagens do README saem do codigo de desenho do firmware: compila

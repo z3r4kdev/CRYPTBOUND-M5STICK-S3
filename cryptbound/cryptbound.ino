@@ -102,6 +102,13 @@ enum Dir { DIR_DOWN = 0, DIR_LEFT = 1, DIR_UP = 2, DIR_RIGHT = 3 };
 // tabela _EN paralela com a mesma forma. Tudo em ASCII (sem acentos),
 // como a fonte do jogo espera. Para outra lingua: um valor em Lang, o
 // nome em LANG_NAMES/LANG_CODES e as tabelas/TR correspondentes.
+// O Arduino gera prototipos de todas as funcoes antes da primeira delas
+// (sanitizeLang, logo abaixo). Os tipos usados nas assinaturas precisam
+// existir ali, por isso sao declarados antes (o mesmo cuidado do PR #3).
+struct MEvent; struct SongDef; struct SfxNote; struct SfxDef; struct Particle;
+struct FlameDef; struct NpcDef; struct SignDef; struct Ghost; struct ChestDef;
+struct Pickup; struct Region; struct Script; struct TextEn; struct PageDef;
+struct BatDef; struct Bat; struct AvLight;
 enum Lang { LANG_PT = 0, LANG_EN = 1, N_LANGS = 2 };
 static uint8_t language = LANG_PT;
 static uint8_t sanitizeLang(int v) {

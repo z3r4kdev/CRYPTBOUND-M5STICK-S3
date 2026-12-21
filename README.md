@@ -1019,6 +1019,7 @@ O CI do GitHub compila o jogo a cada push para pegar quebras sem precisar do apa
 ```bash
 g++ -std=c++17 -Wall -Wextra -fsanitize=address,undefined \
   -I tests/stubs tests/test_logic.cpp -o test_logic && ./test_logic
+python3 scripts/check_prototypes.py   # imita os protótipos que o Arduino gera no .ino
 ```
 
 Compila o próprio `cryptbound.ino` com stubs das bibliotecas (`tests/stubs/`) e verifica:
