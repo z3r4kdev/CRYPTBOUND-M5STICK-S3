@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Video fiel ao firmware: loading cinematografico -> menu, com som.
 
-Renderiza as telas reais do desenho do codigo (loading_frame/menu_frame
-de gen_media.py, 240x135 ampliado 4x nearest-neighbor numa moldura
-1280x720) e a trilha sintetizada das mesmas notas/tempos de
+Os quadros saem do proprio codigo de desenho do firmware (renderizador
+tools/render, via gen_media.py: 240x135 ampliado 4x nearest-neighbor
+numa moldura 1280x720) e a trilha sintetizada das mesmas notas/tempos de
 gen_music.py (intro do loading + tema do menu + SFX de navegacao).
 Nao e gravacao do aparelho.
 """
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -18,11 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import gen_music as gm  # noqa: E402
 
-# reusa o renderizador fiel do gen_media sem regenerar os assets
-_src = (ROOT / "scripts" / "gen_media.py").read_text()
-_ns = {"__file__": str(ROOT / "scripts" / "gen_media.py")}
-exec(_src.split("# ---- screenshots das regioes ----")[0], _ns)
-loading_frame, menu_frame = _ns["loading_frame"], _ns["menu_frame"]
+import gen_media  # noqa: E402  (renderizador do firmware)
 
 FPS = 24
 LOAD_S = 7.2
@@ -32,16 +29,14 @@ OUTS = [ROOT / "assets" / "loading-menu.mp4",
         Path.home() / "workspace" / "your_files" / "cryptbound-loading-menu.mp4"]
 
 
+RAW = None  # pasta com os quadros v_0000.ppm... (24 fps)
+
+
 def frame_at(t):
-    if t < LOAD_S:
-        screen = loading_frame(int(t * 1000))
-    else:
+    i = int(round(t * FPS))
+    screen = Image.open(RAW / f"v_{i:04d}.ppm").convert("RGB")
+    if t >= LOAD_S:
         mt = t - LOAD_S
-        sel = 0
-        for nt, ns in NAV:
-            if mt >= nt:
-                sel = ns
-        screen = menu_frame(sel, int(mt * 1000))
         if mt < 0.4:  # fade-in do menu
             screen = Image.blend(Image.new("RGB", screen.size, (3, 4, 4)),
                                  screen, mt / 0.4)
@@ -57,7 +52,7 @@ def frame_at(t):
             "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 19)
     except OSError:
         font = small = ImageFont.load_default()
-    d.text((640, 648), "CRYPTBOUND v0.3.0 — do loading ao menu",
+    d.text((640, 648), "CRYPTBOUND v0.5.0 — do loading ao menu",
            font=font, fill=(226, 218, 196), anchor="mm")
     d.text((640, 682), "telas e trilha sintetizadas do firmware (M5StickS3)",
            font=small, fill=(126, 126, 118), anchor="mm")
@@ -82,6 +77,8 @@ def build_audio():
 
 
 def main():
+    global RAW
+    RAW = gen_media.run_renderer("video")
     total_s = LOAD_S + MENU_S
     n_frames = int(total_s * FPS)
     pcm = build_audio()
@@ -107,6 +104,7 @@ def main():
     if proc.returncode != 0:
         raise SystemExit(f"ffmpeg falhou ({proc.returncode})")
     OUTS[1].write_bytes(OUTS[0].read_bytes())
+    shutil.rmtree(RAW, ignore_errors=True)
     for o in OUTS:
         print(f"{o}  {o.stat().st_size/1024:.0f} KB  {total_s:.1f}s")
 

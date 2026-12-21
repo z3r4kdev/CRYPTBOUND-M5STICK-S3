@@ -176,6 +176,20 @@ def build_songs():
                     s.add(bar * 8 + off, N(name) - 12, dur, V_ORGAN)
         s.events.sort(); songs.append(s)
 
+    # ---- AVESSO (v0.7.0): o tema de exploracao do outro lado do sino ----
+    # a mesma melodia, espelhada: de tras para frente (retrogrado) e de
+    # cabeca para baixo em volta de D5 (inversao); harmonia ao contrario
+    avesso = Song("AVESSO", 450, 16)
+    avesso.harmony(list(reversed(prog)), "explore1")
+    total = 16 * 8
+    for bar, notes in frags:
+        for off, name, dur in notes:
+            st = bar * 8 + off
+            inv = 2 * N("D5") - N(name)
+            avesso.add(total - (st + dur), inv, dur, V_BELL)
+            avesso.add(total - (st + dur), inv - 24, dur, V_PULSE)
+    avesso.events.sort()
+
     # ---- TENSAO: perto do Guardiao/trono, pedal em re + tritono ----
     s = Song("TENSION", 240, 8)
     for bar in range(8):
@@ -220,6 +234,7 @@ def build_songs():
     s.phrase(10, [(0, "D5", 8)], V_BELL)
     s.phrase(11, [(0, "D6", 8)], V_BELL)
     s.events.sort(); songs.append(s)
+    songs.append(avesso)
     return songs
 
 # ---- fanfarras (nao-loop, tocam por cima e a musica retoma) ----
@@ -295,6 +310,23 @@ def build_sfx():
                     (1000, "D4", 900, 6), (1000, "F#4", 900, 1),
                     (2000, "D4", 1200, 6), (2000, "A4", 1200, 1)),
         "CONFIRM_WIPE": seq((0, "D4", 80, 1), (100, "D4", 80, 1)),
+        # v0.6.0: easter eggs
+        "QUACK": seq((0, "Bb5", 40, 1), (40, "F5", 90, 1), (40, "Bb4", 90, 6)),
+        "PURR": seq((0, "D3", 90, 1), (110, "D3", 90, 1), (220, "E3", 120, 1)),
+        "PARTY": seq((0, "D5", 60, 1), (60, "F#5", 60, 1), (120, "A5", 60, 1),
+                     (180, "D6", 160, 6), (180, "F#6", 160, 1)),
+        # v0.7.0: o Avesso
+        "PORTAL": seq((0, "D6", 70, 1), (60, "Ab5", 70, 6), (120, "D5", 70, 1),
+                      (180, "Ab4", 70, 6), (240, "D4", 260, 1), (240, "D6", 260, 6)),
+        "DOBRE": seq((0, "D4", 500, 6), (0, "A4", 500, 1), (40, "D5", 380, 1)),
+        # v0.8.0: o mundo inverso (coracao da Vela e o Mudo)
+        "HEARTBEAT": seq((0, "D2", 70, 1), (150, "D2", 90, 1)),
+        "MUDO": seq((0, "Ab2", 420, 1), (0, "A2", 420, 6), (200, "D2", 500, 1)),
+        # v0.9.0: capa de cinzas e morcegos
+        "DASH": seq((0, "A4", 30, 1), (25, "D5", 30, 1), (50, "A5", 60, 6)),
+        "BAT": seq((0, "E6", 30, 1), (40, "C6", 30, 1), (80, "G5", 60, 6)),
+        # v0.10.0: a onda do sino do Guardiao ferido
+        "RING": seq((0, "D3", 380, 6), (0, "A3", 300, 1), (60, "D4", 260, 1)),
     }
 
 SONGS = build_songs() + build_fanfares()

@@ -5,10 +5,173 @@ Este plano é atualizado a cada entrega; a rotina diária avança **um item por
 dia**, sempre com README e imagens fiéis ao firmware, sem quebrar o save de
 quem já joga.
 
-## Estado atual (v0.4.0 — 2026-12-12, a grande revisão)
+## Estado atual (v0.12.0 — 2026-12-21, PT-BR e English em tudo)
 
-A v0.4.0 atende ao pedido do Raphael ("melhore o jogo, faça todas as melhorias
-possíveis") e adianta de uma vez vários itens da lista abaixo:
+A v0.12.0 junta esta linha (v0.5 a v0.11) com o PR #3 de @z3r4kdev, que
+trouxe o idioma PT-BR/English em cima da v0.4.0:
+
+- [x] Sistema de idioma do PR #3 mantido: menu Idioma/Language, chave "lang"
+  no save (padrão PT-BR), não volta no "Novo jogo", máscaras saneadas
+- [x] Todo o conteúdo da v0.5 à v0.11 traduzido: roteiros, memórias, NPCs,
+  placas, túmulos, baús, regiões (o Avesso ao contrário também em inglês),
+  conquistas, dicas, mapa, diário, objetivos, HUD, ajuda
+- [x] Controle do celular no idioma do jogo (cookie + código nas respostas)
+- [x] Testes desenham todas as telas nas duas línguas: sem vazar da tela,
+  sem palavra em português no inglês; capturas `en-*.png` no README
+- [ ] Revisão do inglês por alguém nativo; testar no aparelho
+
+### v0.11.0 — controle com joystick
+
+A v0.11.0 atende ao pedido "melhore o controle Wi-Fi, coloque um joystick,
+aumente os botões":
+
+- [x] Joystick analógico flutuante (nasce onde o polegar encosta); o jogo
+  recebe x/y (-100..100) e anda de 35% a 100% da velocidade conforme a força
+- [x] A, B e START bem maiores (A/B de ~100 a 170 px); layout em pé e deitado
+- [x] Modo 8 direções (o jeito antigo), vibração e tela cheia; escolhas
+  lembradas no celular
+- [x] LED/tempo de resposta, barra de força; um pedido por vez no Wi-Fi
+- [x] Página antiga continua funcionando (sem eixos = só setas)
+- [x] Testes do protocolo e do andar analógico; imagens do controle agora
+  são capturas da página real (`scripts/gen_controller.js`)
+- [ ] Testar num celular de verdade ligado ao M5StickS3 (latência real do
+  Wi-Fi do aparelho, tamanho do polegar)
+
+### v0.10.0 — conquistas e a onda do sino
+
+A v0.10.0 atende ao pedido "faça mais melhorias":
+
+- [x] Conquistas: 10, tela depois das memórias; saem do estado do jogo e
+  ficam marcadas (chave nova "ach" no save, padrão 0); passam para o
+  próximo jogo; aviso "Conquista: ..." sem atropelar outro aviso; saves
+  antigos ganham o que já provam, sem aviso
+- [x] Guardião com 1 de vida: onda do sino no fim de cada investida (anel
+  que fere só na borda; colado no Guardião ou com o dash, passa ileso)
+- [x] Passos com tom pelo chão (grama, trilha, pedra, ponte; Avesso grave)
+- [x] HUD do Avesso com `dobres n/3`; fenda na legenda do mapa
+- [x] Testes de tudo isso; imagens novas no README
+- [ ] Trailer com capa, morcegos, conquistas e onda (precisa de novo envio
+  do vídeo ao GitHub para o player)
+
+### v0.9.0 — capa, morcegos e a noite
+
+A v0.9.0 atende ao pedido "procure melhorias e faça", seguindo esta lista:
+
+- [x] Capa de cinzas (dash): 4º baú nas Catacumbas; o bit do baú é a capa
+  (sem chave nova no save); dash de 0,17 s sem dano (nem dos espinhos),
+  esfria 0,65 s; andando + A no aparelho, B + direcional no celular
+- [x] Morcego de cripta: senoide sobre o lago do Poço, nas Catacumbas e no
+  Ossuário; mergulha perto da Vela; golpe/explosão espantam; volta em 25 s
+- [x] Poeira caindo e bando de morcegos ao fundo (regiões a céu aberto)
+- [x] A noite clareia com as almas (cantos escuros recuam, névoa morna)
+- [x] fps real e pior quadro do último segundo no Diário (para medir no
+  aparelho); "Como jogar" explica o dash
+- [x] Testes da capa, do dash e dos morcegos; imagens novas no README
+- [ ] Trailer com morcegos e dash (o player do README usa o vídeo enviado
+  ao GitHub; um vídeo novo precisa ser enviado de novo)
+
+### v0.8.0 — o mundo inverso
+
+A v0.8.0 atende aos pedidos "seria o mundo inverso" e "faz algo sombrio no
+mundo inverso":
+
+- [x] O Avesso vira a cripta inteira espelhada (64×48, linhas 48..95 do
+  mapa), calculada em `tileAt` a partir da cripta: portas, portão e parede
+  falsa abertos; altar vira o **altar negro** (`Y`); alavanca vira ossos
+- [x] 3 fendas (Ossuário, Cemitério, Praça); cada uma leva ao próprio reflexo
+  `(x, y) <-> (63 - x, y ± 48)`; chegada em cima da fenda sem voltar na hora;
+  testado que nenhuma fenda abre atalho na cripta
+- [x] Escuridão: luz com borda suave em volta da Vela, velas negras, fendas,
+  dobres e da explosão; o resto quase em breu (mesma passada da tinta)
+- [x] Tiles sombrios: árvores brancas com corvos, covas abertas, anjos
+  chorando sangue, velas negras, mãos de osso, marcas de unha; olhos que
+  piscam no escuro; chama negra no reflexo de cada alma acesa
+- [x] **O Mudo**: acorda no primeiro dobre, caça atravessando paredes,
+  coração da Vela, luz encolhendo e borda vermelha; não morre, recua da
+  chama cheia; some com o badalo (cena "O MUDO")
+- [x] Nomes das regiões e 3 placas do Avesso ao contrário; névoa do mapa
+  por reflexo de região (chave nova "avvis" no save v3)
+- [x] Saves da v0.7.0 dentro do Avesso antigo voltam para um lugar andável
+- [x] SFX `HEARTBEAT` e `MUDO`; imagens novas; trailer com a cena do Mudo
+  (82 s)
+
+### v0.7.0 — o Avesso
+
+A v0.7.0 atende ao pedido "adicione portal pra outra dimensão, pense em uma
+história que combinaria":
+
+- [x] História: o último dobre do sino rachado caiu por uma fenda no
+  **Avesso**, levando o badalo junto (o mesmo da Memória 6)
+- [x] **Fenda do Eco** (tile `Q`) no Ossuário: dorme até a Memória 6, depois
+  teletransporta nos dois sentidos (som, tremor, checkpoint e save)
+- [x] Mundo passa a 64×64: linhas 48..63 são o Avesso (38×14 andável), região
+  13, separado da cripta por parede — só se chega pela fenda (testado)
+- [x] Câmera, mapa (moldura violeta, `D n/3`) e trilha (`SONG_AVESSO`,
+  retrógrado invertido da exploração) por dimensão; filtro de cor no
+  framebuffer (vermelho ↔ azul + véu violeta) com a Vela e os dobres fora do
+  filtro; poeira que sobe
+- [x] **Reflexos**: fantasmas-espelho (x ao contrário, y igual ao passo da
+  Vela), só ativos no Avesso
+- [x] 3 **dobres perdidos** e a **Sombra do Sineiro** (NPC 6), que troca os
+  dobres pelo **badalo** (carga 0,65 → 0,42 s, explosão 42 → 50 px)
+- [x] Terceiro final: **Final do sino** (14 almas + badalo)
+- [x] Save continua v3 (chaves novas "dobres" e "badalo", padrão 0)
+- [x] SFX `PORTAL` e `DOBRE`; imagens do Avesso no README; cenas do portal e
+  dos Reflexos no trailer (74 s)
+- [x] Testes do Avesso (alcance só pelo portal, espelho, dobres, badalo,
+  save, final)
+
+### v0.6.0 — segredos
+
+- [x] 7 easter eggs contados no Diário (`Segredos N/7`), salvos em NVS:
+  Fuligem, o gato da Biblioteca (9 carinhos enchem a vida), patinho de
+  borracha no Poço, 3 lápides falantes, modo festa (segurar BtnB 3 s no
+  menu: chapéus de festa e confete), a Vela dançando quando fica 12 s parada
+- [x] Mensagem especial na 13ª morte
+- [x] SFX novos (quack, ronronar, festa) em `scripts/gen_music.py`
+- [x] Capítulo trancado mostra só o número (o título inteiro vazava da tela)
+- [x] Testes dos segredos; imagens `segredo-*.png` no README (com spoiler)
+- [x] Trailer com som no README (`assets/trailer.mp4`, 66 s): cenas jogadas
+  pelo `loop()` do firmware em `tools/render trailer` (botões virtuais,
+  piloto automático contra o Guardião), sons registrados pelo gancho
+  `CB_SOUND_HOOK` (vazio no aparelho) e montagem em `scripts/gen_trailer.py`
+  (o trailer inteiro também toca no README como `trailer.webp`, mudo);
+  o CI roda as cenas e falha se o roteiro quebrar
+
+### v0.5.0 — modelagem, história e mapa
+
+A v0.5.0 atende ao pedido "melhore a modelagem, adicione mais história,
+melhore o mapa":
+
+- [x] Modelagem nova de todos os bonecos: contorno escuro, luz e sombra,
+  Vela com caminhada em 4 quadros e respiração parada, fantasmas com barra
+  ondulando e olhos que seguem a Vela, Guardião com coroa de joias,
+  correntes e o sino rachado no peito, 5 NPCs com silhuetas próprias
+- [x] Itens redesenhados (chama, chaves de pedra/ouro, página de memória) e
+  tiles com volume: paredes com topo e face de tijolos, sombra no chão,
+  margem de espuma na água, túmulos em 3 formatos, tochas, flores raras
+- [x] Mundo de 64×48: Catacumbas e Ossuário debaixo do Poço, com alavanca que
+  abre um portão-atalho para o Cemitério (salvo em NVS)
+- [x] Tiles novos: ossos, teias, túmulo quebrado, caixão, estátua, tocha,
+  alavanca e portão
+- [x] Prólogo ilustrado (o sino rachado), 6 Memórias do Sineiro para ler e
+  reler (B no diário), epílogo com o nome do Sineiro (Osmar) quando o final
+  verdadeiro vem com as 6 memórias
+- [x] NPCs novos: Coveiro (Cemitério) e Eco (Ossuário), com falas que mudam
+- [x] Cenas curtas ao pegar cada chave, ao vencer o Guardião e na alavanca
+- [x] Mapa novo: rola sozinho (48 linhas), legenda, região atual pulsando,
+  memórias e chaves coloridas
+- [x] Save continua v3 (chaves novas "pages" e "gate" com padrão seguro)
+- [x] Imagens do README geradas pelo próprio código de desenho do firmware
+  (`tools/render`: o `.ino` compilado no PC com a LovyanGFX real do M5GFX)
+- [x] Testes: portão, alavanca, memórias, prólogo → capítulo 1, epílogo,
+  Catacumbas só com a chave de pedra, save das memórias/portão; CI ganhou um
+  job que gera as telas
+
+### v0.4.0 — a grande revisão
+
+A v0.4.0 atende ao pedido "melhore o jogo, faça todas as melhorias
+possíveis" e adianta de uma vez vários itens da lista abaixo:
 
 - [x] Framebuffer (M5Canvas 240×135) enviado inteiro a cada quadro: fim do
       flicker; fallback para desenho direto se faltar memória
@@ -147,34 +310,38 @@ Zelda/Pokémon clássicos:
 ## Próximas entregas (ordem sugerida)
 
 ### Mundo e exploração
-- [ ] Região nova ao sul do Poço (catacumbas) com atalho destravável
+- [x] Região nova ao sul do Poço (catacumbas) com atalho destravável — v0.5.0
 - [x] Item permanente: bota de osso (anda mais rápido) — v0.4.0
-- [ ] Capa de cinzas (dash)
+- [x] Capa de cinzas (dash) — v0.9.0
 - [x] Baús com recompensas (vida extra, bota) — v0.4.0
-- [ ] Dia/noite suave conforme as almas reacendidas
+- [x] Dia/noite suave conforme as almas reacendidas — v0.9.0
 
 ### História e personagens
 - [x] Diálogos que mudam conforme o progresso (NPCs reagem às chaves/almas) — v0.4.0
-- [ ] Cutscene curta ao pegar cada chave
+- [x] Cutscene curta ao pegar cada chave — v0.5.0
+- [x] Prólogo, memórias do Sineiro e epílogo — v0.5.0
 - [x] Final alternativo com as 14 almas (final verdadeiro) — v0.4.0
 - [x] Diário da Vela: resumo, estatísticas e objetivo atual — v0.4.0
 
 ### Gameplay
 - [x] Guardião com padrões: investida, invocação de fantasmas, fases — v0.4.0
-- [ ] Inimigo novo: morcego de cripta (voa em senoide sobre a água)
+- [x] Fase final do Guardião: onda do sino — v0.10.0
+- [x] Conquistas (ficam entre jogos) — v0.10.0
+- [x] Inimigo novo: morcego de cripta (voa em senoide sobre a água) — v0.9.0
 - [x] Checkpoint de vela acesa (respawn perto) — v0.4.0
 - [x] Ataque carregado segurando BtnA — v0.4.0
 
 ### Áudio e visual
 - [x] Tema por zona (exploração ganha camadas nos capítulos 2 e 3 — v0.3.0)
 - [x] Sino da torre no final verdadeiro — v0.4.0
-- [ ] Poeira ambiente e morcegos ao fundo das regiões
+- [x] Poeira ambiente e morcegos ao fundo das regiões — v0.9.0
 - [x] Tela de título animada (almas subindo sobre o cemitério) — v0.4.0
 
 ### Qualidade
 - [x] Testes de lógica fora do hardware (harness com stubs) — v0.4.0
 - [ ] Balanceamento no aparelho: velocidade dos fantasmas, investida do Guardião
 - [ ] Medir fps real do framebuffer no M5StickS3 (SPI) e ajustar se preciso
+  (v0.9.0: o Diário já mostra o fps medido; falta alguém ler no aparelho)
 - [x] Versão do save com migração (não apagar progresso em updates) — v0.4.0
 
 ## Regras do projeto
@@ -183,5 +350,5 @@ Zelda/Pokémon clássicos:
 - Exploração top-down de mundo aberto é o formato do jogo; controles sempre
   em 2 botões + celular opcional; documentar qualquer mudança no README.
 - README e imagens sempre fiéis ao firmware (regenerar com `scripts/gen_media.py`,
-  que lê o mapa do `.ino`).
+  que desenha as telas com o próprio código do `.ino` via `tools/render`).
 - Verificação sem hardware declarada com honestidade; CI verde não é teste no aparelho.
