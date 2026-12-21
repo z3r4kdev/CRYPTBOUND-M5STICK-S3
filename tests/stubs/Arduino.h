@@ -21,6 +21,7 @@ class String {
   String(const std::string& s) : s_(s) {}
   bool operator==(const char* o) const { return s_ == o; }
   long toInt() const { return std::strtol(s_.c_str(), nullptr, 10); }
+  unsigned int length() const { return (unsigned int)s_.size(); }
   const char* c_str() const { return s_.c_str(); }
  private:
   std::string s_;

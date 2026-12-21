@@ -1,5 +1,5 @@
 // ============================================================
-//  CRYPTBOUND - Souls of the Hollow Crypt  (v0.10.0)
+//  CRYPTBOUND - Souls of the Hollow Crypt  (v0.11.0)
 //  Jogo 2D modo historia, VISAO DE CIMA (top-down) e MUNDO
 //  ABERTO exploravel, para o M5StickS3 (240x135, 2 botoes).
 //
@@ -21,11 +21,11 @@
 //    Nos dialogos ....... BtnA avanca
 //  Controle pelo celular (AP CRYPTBOUND-CTRL, portal cativo):
 //    pagina em formato de controle retro personalizado
-//    (carcaca de portatil antigo, LCD com caveirinha, cruz
-//    classica, A/B redondos, SELECT/START em pilula);
-//    direcional move em 8 direcoes (diagonais nos cantos),
-//    A interage/ataca, B anda, START abre o mapa,
-//    SELECT liga/desliga a vibracao do toque.
+//    (carcaca de portatil antigo, LCD, joystick analogico
+//    flutuante, A/B grandes, START . MAPA);
+//    joystick anda em qualquer direcao (pouca forca = devagar),
+//    A interage/ataca, B volta/dash, START abre o mapa;
+//    botoes de tela cheia, modo 8 direcoes e vibracao.
 //    Sem celular/Wi-Fi, os botoes fisicos fazem tudo.
 //    No menu, "Como jogar" mostra o passo a passo na tela
 //    (e ligar o WiFi controle abre essa ajuda automaticamente).
@@ -76,6 +76,9 @@
 //  as almas voltam, e o Diario mostra o fps medido no aparelho.
 //  v0.10.0: 10 conquistas (ficam entre jogos), a onda do sino do
 //  Guardiao com 1 de vida, passos com o tom do chao e o HUD do Avesso.
+//  v0.11.0: controle do celular com joystick analogico flutuante (anda
+//  devagar com pouca forca), botoes A/B/START grandes, modo 8 direcoes,
+//  tela cheia, LED de conexao e um pedido por vez no Wi-Fi.
 // ============================================================
 
 #include <M5Unified.h>
@@ -770,6 +773,10 @@ static WebServer webServer(80);
 static bool wifiRunning = false;
 static bool vLeft=false, vRight=false, vUp=false, vDown=false;
 static bool vA=false, vB=false, vStart=false;
+// joystick analogico do celular (v0.11.0): -1..1, zero quando parado
+// ou quando a pagina e antiga (so manda as setas)
+static float vAx = 0, vAy = 0;
+static const float STICK_DEAD = 0.12f;   // zona morta (a pagina ja tem 0,15)
 static bool heldA=false, heldB=false;          // fisico + celular
 static bool inA=false, inB=false;              // bordas de subida
 static bool prevHeldA=false, prevHeldB=false;
@@ -779,164 +786,173 @@ static bool inUp=false, inDown=false, inStart=false;
 static const char GAMEPAD_HTML[] PROGMEM = R"HTML(
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>CRYPTBOUND - Controle Retro</title><style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{height:100%}
-body{margin:0;padding:10px;display:flex;align-items:center;justify-content:center;
+<meta name="theme-color" content="#070808"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>CRYPTBOUND - Controle</title><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;margin:0}
+body{padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
 background:radial-gradient(600px 300px at 50% -60px,#2a2118,#070808 60%),#070808;
-color:#e2dac4;font-family:"Courier New",ui-monospace,monospace;overflow:hidden;touch-action:none}
+color:#e2dac4;font-family:"Courier New",ui-monospace,monospace;overflow:hidden;touch-action:none;
+--stick:clamp(160px,50vmin,290px);--btn:clamp(100px,30vmin,170px)}
 /* ===== carcaca do portatil antigo (pedra/osso da cripta) ===== */
-.console{position:relative;width:min(940px,100%);max-height:100%;overflow:auto;scrollbar-width:none;
+.console{position:relative;height:100%;display:flex;flex-direction:column;
 background:linear-gradient(160deg,#3a3c38,#242622 55%,#191b19);
-border:3px solid #0c0d0c;border-radius:26px 26px 64px 26px;padding:16px 22px 14px;
+border:3px solid #0c0d0c;border-radius:24px 24px 56px 24px;padding:10px 16px 8px;
 box-shadow:inset 0 2px 0 #5a5c54,inset 0 -6px 14px #000c,0 18px 44px #000d}
-.console::-webkit-scrollbar{display:none}
-.screw{position:absolute;width:13px;height:13px;border-radius:50%;
+.screw{position:absolute;width:12px;height:12px;border-radius:50%;
 background:radial-gradient(circle at 35% 30%,#9a9c92,#3c3e3a 70%);box-shadow:inset 0 0 3px #000}
 .screw:after{content:"";position:absolute;left:1px;right:1px;top:5px;height:2px;background:#141514;transform:rotate(38deg)}
-.s1{top:9px;left:10px}.s2{top:9px;right:10px}.s3{bottom:9px;left:10px}.s4{bottom:22px;right:12px}
-.top{display:flex;align-items:center;gap:10px;margin:2px 14px 10px}
-.led{width:10px;height:10px;border-radius:50%;background:#e62a24;box-shadow:0 0 9px #e62a24}
-.led.amber{background:#f2a63e;box-shadow:0 0 9px #f2a63e;animation:blink 2.2s steps(2) infinite}
-@keyframes blink{50%{opacity:.35}}
-.top span{font-size:11px;letter-spacing:2px;color:#a9a695}
-.top b{margin-left:auto;font-size:12px;letter-spacing:3px;color:#e2dac4;text-shadow:2px 2px 0 #000}
-/* ===== tela LCD decorativa ===== */
-.bezel{margin:0 auto;width:min(560px,92%);background:linear-gradient(#101211,#050606);
-border:3px solid #000;border-radius:16px 16px 34px 16px;padding:12px 14px 9px;
-box-shadow:inset 0 0 0 2px #2e302c,0 3px 0 #45473f}
-.lcd{position:relative;text-align:center;padding:10px 6px 8px;overflow:hidden;
-background:radial-gradient(320px 130px at 50% 0,#1d2b26,#0a1512 70%);
-border:2px solid #000;box-shadow:inset 0 0 26px #000}
-.lcd:after{content:"";position:absolute;inset:0;pointer-events:none;
-background:repeating-linear-gradient(0deg,#0000 0 3px,#0005 3px 4px)}
-.lcd h1{margin:0;font-size:clamp(24px,6vw,38px);letter-spacing:5px;color:#f2a63e;
-text-shadow:3px 3px 0 #5c1218,0 0 14px #f2a63e66}
-.lcd p{margin:3px 0 0;font-size:11px;letter-spacing:2px;color:#9fd8c9}
-#status{margin-top:7px;font-size:12px;letter-spacing:1px;color:#e2dac4;min-height:15px}
-.flames{display:flex;justify-content:center;gap:26px;margin-bottom:2px}
-.flame{width:11px;height:17px;background:radial-gradient(circle at 50% 78%,#fff3c4,#f2a63e 55%,#c33d12);
-border-radius:50% 50% 50% 50%/62% 62% 38% 38%;transform-origin:50% 100%;
-animation:flick .55s steps(3) infinite alternate;box-shadow:0 0 16px #f2a63e99}
-@keyframes flick{from{transform:scaleY(1) rotate(-3deg)}to{transform:scaleY(1.18) rotate(3deg)}}
-.bezel small{display:block;text-align:center;margin-top:7px;font-size:10px;letter-spacing:3px;color:#7e7e76}
-/* ===== deck: dpad | pilulas | A/B ===== */
-.deck{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;padding:0 6px}
-.dpad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);
-filter:drop-shadow(0 6px 5px #000a);touch-action:none}
+.s1{top:8px;left:9px}.s2{top:8px;right:9px}.s3{bottom:8px;left:9px}.s4{bottom:20px;right:12px}
+.top{display:flex;align-items:center;gap:8px;margin:0 12px 4px;flex-wrap:wrap}
+.led{width:10px;height:10px;border-radius:50%;background:#5a2a20}
+.led.ok{background:#4fd18b;box-shadow:0 0 9px #4fd18b}
+.led.bad{background:#e62a24;box-shadow:0 0 9px #e62a24;animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:.3}}
+#ping{font-size:11px;letter-spacing:1px;color:#a9a695;min-width:72px}
+.top b{font-size:12px;letter-spacing:3px;color:#e2dac4;text-shadow:2px 2px 0 #000}
+.tools{margin-left:auto;display:flex;gap:6px}
+.tool{font:inherit;font-size:11px;letter-spacing:1px;color:#e2dac4;padding:7px 10px;min-height:34px;
+border-radius:10px;border:2px solid #0c0d0c;background:linear-gradient(#4a4c46,#22241f);box-shadow:0 3px 0 #000}
+.tool:active,.tool.on{transform:translateY(2px);box-shadow:0 1px 0 #000;background:#5c1218}
+/* ===== tres colunas: joystick | tela + start | A/B ===== */
+.main{flex:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;min-height:0}
+.zone{position:relative;height:100%;min-height:calc(var(--stick) + 30px);touch-action:none;border-radius:18px}
+.zone label,.abwrap>label{position:absolute;bottom:2px;left:0;right:0;text-align:center;font-size:10px;letter-spacing:2px;color:#7e7e76;pointer-events:none}
+.base{position:absolute;width:var(--stick);height:var(--stick);left:50%;top:50%;margin:calc(var(--stick)/-2) 0 0 calc(var(--stick)/-2);
+border-radius:50%;background:radial-gradient(circle,#1b1c1a 0 55%,#121312 56% 66%,#262823 67%);
+border:3px solid #0c0d0c;box-shadow:inset 0 4px 10px #000,0 3px 0 #4c4e48;pointer-events:none;transition:left .12s,top .12s}
+.zone.held .base{transition:none}
+.ar{position:absolute;color:#56584e;font-size:calc(var(--stick)*.09);font-style:normal;line-height:1}
+.ar.u{top:7%;left:50%;transform:translateX(-50%)}.ar.d{bottom:7%;left:50%;transform:translateX(-50%)}
+.ar.l{left:7%;top:50%;transform:translateY(-50%)}.ar.r{right:7%;top:50%;transform:translateY(-50%)}
+.ar.on{color:#f2a63e;text-shadow:0 0 8px #f2a63e}
+.knob{position:absolute;width:44%;height:44%;left:28%;top:28%;border-radius:50%;
+background:radial-gradient(circle at 36% 30%,#6a6c62,#33352f 55%,#1a1b19);border:3px solid #0c0d0c;
+box-shadow:0 6px 0 #000,inset 0 2px 0 #8a8c80}
+.knob:after{content:"";position:absolute;inset:28%;border-radius:50%;background:repeating-radial-gradient(circle,#2a2c27 0 2px,#3b3d37 2px 4px)}
+.zone.held .knob{background:radial-gradient(circle at 36% 30%,#a0464a,#5c1218 60%,#2b0608)}
+.mid{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+.bezel{width:min(380px,34vw);background:linear-gradient(#101211,#050606);border:3px solid #000;
+border-radius:14px 14px 28px 14px;padding:8px 10px 6px;box-shadow:inset 0 0 0 2px #2e302c,0 3px 0 #45473f}
+.lcd{position:relative;text-align:center;padding:8px 6px 7px;overflow:hidden;
+background:radial-gradient(320px 130px at 50% 0,#1d2b26,#0a1512 70%);border:2px solid #000;box-shadow:inset 0 0 26px #000}
+.lcd:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 3px,#0005 3px 4px)}
+.lcd h1{margin:0;font-size:clamp(16px,3.6vw,30px);letter-spacing:4px;color:#f2a63e;text-shadow:3px 3px 0 #5c1218,0 0 14px #f2a63e66}
+.lcd p{margin:2px 0 0;font-size:10px;letter-spacing:2px;color:#9fd8c9}
+#status{margin-top:5px;font-size:12px;letter-spacing:1px;color:#e2dac4;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vec{height:6px;margin:5px auto 0;width:80%;background:#050a08;border:1px solid #000;position:relative}
+.vec i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#9fd8c9,#f2a63e)}
 .btn{cursor:pointer;touch-action:none;display:flex;align-items:center;justify-content:center}
-.arm{background:linear-gradient(145deg,#2e302e,#141514);color:#cfc8ae;font-size:21px;
-box-shadow:inset 0 2px 0 #4c4e48,inset 0 -4px 6px #000}
-.arm.up{border-radius:10px 10px 0 0}.arm.down{border-radius:0 0 10px 10px}
-.arm.left{border-radius:10px 0 0 10px}.arm.right{border-radius:0 10px 10px 0}
-.pivot{background:radial-gradient(circle at 50% 50%,#33352f 0 34%,#171817 36%)}
-.diag{color:#56584e;font-size:13px}
-.arm.on,.diag.on{background:#5c1218;color:#fff;box-shadow:inset 0 3px 9px #000}
-.mid{display:flex;flex-direction:column;align-items:center;gap:14px}
-.pills{display:flex;gap:20px;transform:rotate(-14deg)}
-.pillwrap{text-align:center}
-.pill{width:74px;height:24px;border-radius:99px;background:linear-gradient(#4a4c46,#22241f);
-border:2px solid #0c0d0c;box-shadow:0 4px 0 #000,inset 0 1px 0 #77796e}
-.pill.on{transform:translateY(3px);box-shadow:0 1px 0 #000;background:#5c1218}
-.pillwrap label{display:block;margin-top:5px;font-size:10px;letter-spacing:2px;color:#a9a695}
-.slits{display:flex;gap:7px;transform:rotate(-24deg);margin-top:6px}
-.slits i{width:7px;height:52px;border-radius:99px;background:#0d0e0d;box-shadow:inset 0 2px 3px #000,0 1px 0 #4c4e48}
-.ab{display:flex;gap:18px;transform:rotate(-16deg);padding-right:8px}
-.roundwrap{text-align:center}
-.round{width:82px;height:82px;border-radius:50%;font-size:30px;font-weight:bold;color:#fff3df;
-border:3px solid #0c0d0c;text-shadow:2px 2px 0 #0008}
-#a{background:radial-gradient(circle at 34% 28%,#e0654a,#8f1d1d 62%,#5c1218);
-box-shadow:0 7px 0 #2b0608,inset 0 3px 5px #fff7}
-#b{background:radial-gradient(circle at 34% 28%,#ffc46b,#c47a1e 62%,#7a4a0d);
-box-shadow:0 7px 0 #33200a,inset 0 3px 5px #fff7;margin-top:34px}
+.start{padding:0 22px;white-space:nowrap;height:50px;border-radius:99px;font-size:14px;letter-spacing:2px;color:#e2dac4;
+background:linear-gradient(#4a4c46,#22241f);border:2px solid #0c0d0c;box-shadow:0 5px 0 #000,inset 0 1px 0 #77796e}
+.start.on{transform:translateY(4px);box-shadow:0 1px 0 #000;background:#5c1218}
+.abwrap{position:relative;height:100%;min-height:calc(var(--btn)*1.8 + 30px);touch-action:none}
+.round{position:absolute;width:var(--btn);height:var(--btn);border-radius:50%;font-size:calc(var(--btn)*.36);font-weight:bold;color:#fff3df;
+border:3px solid #0c0d0c;text-shadow:2px 2px 0 #0008;flex-direction:column;line-height:1}
+.round small{font-size:10px;letter-spacing:1px;font-weight:normal;margin-top:4px;opacity:.85}
+#a{right:4%;top:calc(50% - var(--btn)*.95);background:radial-gradient(circle at 34% 28%,#e0654a,#8f1d1d 62%,#5c1218);box-shadow:0 7px 0 #2b0608,inset 0 3px 5px #fff7}
+#b{right:calc(4% + var(--btn)*.95);top:calc(50% - var(--btn)*.15);background:radial-gradient(circle at 34% 28%,#ffc46b,#c47a1e 62%,#7a4a0d);box-shadow:0 7px 0 #33200a,inset 0 3px 5px #fff7}
 .round.on{transform:translateY(6px);box-shadow:0 1px 0 #000,inset 0 4px 10px #000a;filter:brightness(1.35)}
-.roundwrap label{display:block;margin-top:6px;font-size:10px;letter-spacing:2px;color:#a9a695}
-.foot{margin-top:10px;text-align:center;font-size:11px;letter-spacing:1px;color:#8b8d80}
-@media (orientation:landscape) and (max-height:520px){
- .console{padding:8px 18px}.bezel{width:min(430px,58%)}.lcd{padding:5px}.lcd h1{font-size:23px}
- .flames{display:none}.deck{margin-top:6px}.dpad{grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px)}
- .round{width:70px;height:70px}.foot{display:none}.top{margin-bottom:5px}}
-@media (max-width:560px){.dpad{grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,50px)}
- .round{width:68px;height:68px}.pill{width:60px}.console{padding:14px 12px}}
+.foot{margin-top:2px;text-align:center;font-size:10px;letter-spacing:1px;color:#8b8d80}
+@media (orientation:portrait){
+ .main{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr;grid-template-areas:"mid mid" "zone ab"}
+ .mid{grid-area:mid}.zone{grid-area:zone}.abwrap{grid-area:ab}.bezel{width:min(420px,88vw)}
+ .zone,.abwrap{align-self:stretch;height:auto}
+ .base{top:calc(100% - var(--stick)*.5 - 46px)}
+ #b{right:calc(4% + var(--btn)*.72);top:auto;bottom:40px}#a{top:auto;bottom:calc(var(--btn)*.85 + 40px)}
+ body{--stick:clamp(140px,42vw,250px);--btn:clamp(84px,23vw,130px)}}
+@media (max-height:430px){.foot{display:none}.lcd p{display:none}.lcd h1{font-size:18px}.top{margin-bottom:2px}}
 </style></head><body>
 <div class="console">
 <i class="screw s1"></i><i class="screw s2"></i><i class="screw s3"></i><i class="screw s4"></i>
-<div class="top"><i class="led"></i><span>POWER</span><i class="led amber"></i><span>LINK</span><b>CRYPTBOUND</b></div>
-<div class="bezel"><div class="lcd">
-<div class="flames"><i class="flame"></i>
-<svg width="54" height="46" viewBox="0 0 54 46" aria-hidden="true"><ellipse cx="27" cy="19" rx="19" ry="17" fill="#e2dac4"/><rect x="17" y="31" width="20" height="10" fill="#e2dac4"/><circle cx="20" cy="19" r="5.5" fill="#050607"/><circle cx="34" cy="19" r="5.5" fill="#050607"/><circle cx="20" cy="19" r="2" fill="#e62a24"/><circle cx="34" cy="19" r="2" fill="#e62a24"/><path d="M27 25 l-3 6 h6 z" fill="#050607"/><path d="M21 36 v5 M27 36 v5 M33 36 v5" stroke="#050607" stroke-width="2"/></svg>
-<i class="flame"></i></div>
-<h1>CRYPTBOUND</h1><p>SOULS OF THE HOLLOW CRYPT</p>
-<div id="status">CONECTADO - CRYPTBOUND-CTRL</div>
-</div><small>DOT MATRIX WITH CANDLELIGHT</small></div>
-<div class="deck">
-<div class="dpad">
-<div class="btn diag" data-d="up,left">&#8598;</div><div class="btn arm up" data-d="up">&#9650;</div><div class="btn diag" data-d="up,right">&#8599;</div>
-<div class="btn arm left" data-d="left">&#9664;</div><div class="pivot"></div><div class="btn arm right" data-d="right">&#9654;</div>
-<div class="btn diag" data-d="down,left">&#8601;</div><div class="btn arm down" data-d="down">&#9660;</div><div class="btn diag" data-d="down,right">&#8600;</div>
-</div>
+<div class="top"><i class="led" id="led"></i><span id="ping">LINK ...</span><b>CRYPTBOUND</b>
+<div class="tools"><button class="tool" id="fs">TELA CHEIA</button><button class="tool" id="mode">ANALOGICO</button><button class="tool" id="vib">VIBRA ON</button></div></div>
+<div class="main">
+<div class="zone" id="zone"><div class="base" id="base"><i class="ar u">&#9650;</i><i class="ar d">&#9660;</i><i class="ar l">&#9664;</i><i class="ar r">&#9654;</i><div class="knob" id="knob"></div></div>
+<label>JOYSTICK - TOQUE EM QUALQUER PONTO DESTE LADO</label></div>
 <div class="mid">
-<div class="pills">
-<div class="pillwrap"><div class="btn pill" id="select"></div><label>SELECT</label></div>
-<div class="pillwrap"><div class="btn pill" data-b="start"></div><label>START</label></div>
+<div class="bezel"><div class="lcd"><h1>CRYPTBOUND</h1><p>SOULS OF THE HOLLOW CRYPT</p>
+<div id="status">CONECTANDO...</div><div class="vec"><i id="vec"></i></div></div></div>
+<div class="btn start" data-b="start">START &#183; MAPA</div>
 </div>
-<div class="slits"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="abwrap">
+<div class="btn round" id="b" data-b="b">B<small>DASH/VOLTA</small></div>
+<div class="btn round" id="a" data-b="a">A<small>ACAO</small></div>
+<label>SEGURE A PARA CARREGAR</label></div>
 </div>
-<div class="ab">
-<div class="roundwrap"><div class="btn round" id="b" data-b="b">B</div><label>ANDAR</label></div>
-<div class="roundwrap"><div class="btn round" id="a" data-b="a">A</div><label>ACAO</label></div>
-</div>
-</div>
-<div class="foot">direcional explora (deslize o dedo; diagonais nos cantos) - A interage/ataca (segure para carregar) - B anda - START mapa - SELECT vibracao</div>
+<div class="foot">empurre pouco o joystick para andar devagar - B + joystick: dash (com a capa) - START mapa</div>
 </div>
 <script>
-// Protocolo v0.4.0: o estado inteiro vai num bitmask (/s?m=..&n=..)
-// e repete a cada 180ms enquanto algo estiver apertado. Se o celular
-// sair da rede ou a pagina dormir, o jogo solta tudo sozinho.
-var vib=true,st=document.getElementById('status'),bits=0,last=0,ok=true,dpLast='';
+// Protocolo: /s?m=<bits>&n=<carimbo>[&x=<-100..100>&y=<-100..100>].
+// Um pedido por vez (sem fila no Wi-Fi do jogo): mudou durante o envio,
+// manda de novo ao terminar. Repete a cada 150ms enquanto algo esta
+// apertado; parado, um batimento a cada 1,5s. Se a pagina dormir ou
+// o celular sair da rede, o jogo solta tudo sozinho (800ms).
+var LS=window.localStorage||{},vib=LS.cbVib!=='0',analog=LS.cbMode!=='cruz';
+var st=document.getElementById('status'),led=document.getElementById('led'),pg=document.getElementById('ping');
+var bits=0,ax=0,ay=0,last=0,busy=false,dirty=false,ok=null,rtt=0;
 var B={up:1,down:2,left:4,right:8,a:16,b:32,start:64};
-var names={up:'CIMA',down:'BAIXO',left:'ESQUERDA',right:'DIREITA',a:'A - ACAO',b:'B - ANDAR',start:'START - MAPA'};
-function push(){last=Date.now();
- fetch('/s?m='+bits+'&n='+(last%1000000000),{cache:'no-store'}).then(function(){
-  if(!ok){ok=true;st.textContent='CONECTADO - CRYPTBOUND-CTRL';}}).catch(function(){
-  ok=false;st.textContent='SEM CONEXAO - VOLTE PARA A REDE CRYPTBOUND-CTRL';});}
-function setBit(k,on){var o=bits;if(on)bits|=B[k];else bits&=~B[k];if(bits!==o)push();}
-setInterval(function(){if(bits||Date.now()-last>1500)push();},180);
-function buzz(){if(vib&&navigator.vibrate)navigator.vibrate(14);}
-// direcional: um toque so, deslizar troca a direcao (8 setores)
-var dp=document.querySelector('.dpad'),dpId=null,cells=dp.querySelectorAll('[data-d]');
+var names={up:'CIMA',down:'BAIXO',left:'ESQUERDA',right:'DIREITA',a:'A - ACAO',b:'B - DASH/VOLTA',start:'START - MAPA'};
+function setOk(v){if(v===ok)return;ok=v;led.className='led '+(v?'ok':'bad');
+ if(!v)st.textContent='SEM CONEXAO - VOLTE A REDE CRYPTBOUND-CTRL';else if(/CONEX/.test(st.textContent))st.textContent='CONECTADO';}
+function send(){if(busy){dirty=true;return;}busy=true;dirty=false;var t0=Date.now();last=t0;
+ var q='/s?m='+bits+'&n='+(t0%1000000000)+(analog?'&x='+ax+'&y='+ay:'');
+ var done=function(good){busy=false;if(good){rtt=Date.now()-t0;pg.textContent='LINK '+rtt+'ms';}setOk(good);if(dirty)send();};
+ var ctl=window.AbortController?new AbortController():null;if(ctl)setTimeout(function(){ctl.abort();},1500);
+ fetch(q,{cache:'no-store',signal:ctl?ctl.signal:undefined}).then(function(){done(true);},function(){done(false);});}
+setInterval(function(){var n=Date.now();if(busy&&n-last>2000)busy=false;if(bits||ax||ay||n-last>1500)send();},150);
+function buzz(ms){if(vib&&navigator.vibrate)navigator.vibrate(ms||14);}
+function setBit(k,on){var o=bits;if(on)bits|=B[k];else bits&=~B[k];return bits!==o;}
+// ===== joystick flutuante: nasce onde o dedo encosta (lado esquerdo) =====
+var zone=document.getElementById('zone'),base=document.getElementById('base'),knob=document.getElementById('knob');
+var arrows={up:base.querySelector('.u'),down:base.querySelector('.d'),left:base.querySelector('.l'),right:base.querySelector('.r')};
+var vecBar=document.getElementById('vec'),sid=null,ox=0,oy=0,sect='';
 var SECT={'0':['right'],'1':['down','right'],'2':['down'],'3':['down','left'],'4':['left'],
  '-4':['left'],'-3':['up','left'],'-2':['up'],'-1':['up','right']};
-function dpSet(d){['up','down','left','right'].forEach(function(k){setBit(k,d.indexOf(k)>=0);});
- cells.forEach(function(c){var cd=c.dataset.d.split(',');
-  var on=d.length>0&&cd.every(function(k){return d.indexOf(k)>=0;})&&(cd.length===2?d.length===2:true);
-  c.classList.toggle('on',on);});
- var key=d.join();if(key&&key!==dpLast){buzz();st.textContent=d.map(function(k){return names[k];}).join(' + ');}
- dpLast=key;}
-function dpMove(e){var r=dp.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
- if(Math.sqrt(x*x+y*y)<r.width*0.12){dpSet([]);return;}
- dpSet(SECT[String(Math.round(Math.atan2(y,x)*4/Math.PI))]);}
-dp.addEventListener('pointerdown',function(e){e.preventDefault();dpId=e.pointerId;
- try{dp.setPointerCapture(e.pointerId);}catch(_){}dpMove(e);});
-dp.addEventListener('pointermove',function(e){if(e.pointerId===dpId){e.preventDefault();dpMove(e);}});
-['pointerup','pointercancel','lostpointercapture'].forEach(function(t){dp.addEventListener(t,function(e){
- if(e.pointerId===dpId){dpId=null;dpSet([]);}});});
-// A / B / START: cada botao segue o proprio dedo (multitoque)
+var DEAD=0.15,DIGI=0.42;   // zona morta do analogico; limiar das setas (menus)
+function stick(x,y){   // x,y em -1..1 (ja limitado ao circulo)
+ var mag=Math.sqrt(x*x+y*y),d=mag>=DIGI?SECT[String(Math.round(Math.atan2(y,x)*4/Math.PI))]:[];
+ var ch=false;['up','down','left','right'].forEach(function(k){var on=d.indexOf(k)>=0;ch=setBit(k,on)||ch;arrows[k].classList.toggle('on',on);});
+ var nx=0,ny=0;if(analog&&mag>DEAD){nx=Math.round(x*100);ny=Math.round(y*100);}
+ if(nx!==ax||ny!==ay){ax=nx;ay=ny;ch=true;}
+ vecBar.style.width=Math.round((mag>DEAD?mag:0)*100)+'%';
+ var key=d.join();if(key!==sect){if(key){buzz(8);st.textContent=d.map(function(k){return names[k];}).join(' + ');}sect=key;}
+ if(ch)send();}
+function place(cx,cy){var r=zone.getBoundingClientRect(),h=base.offsetWidth/2;
+ cx=r.width>2*h?Math.max(r.left+h,Math.min(r.right-h,cx)):r.left+r.width/2;
+ cy=r.height>2*h?Math.max(r.top+h,Math.min(r.bottom-h,cy)):r.top+r.height/2;
+ base.style.left=(cx-r.left)+'px';base.style.top=(cy-r.top)+'px';ox=cx;oy=cy;}
+function move(e){var R=base.offsetWidth*0.36,dx=e.clientX-ox,dy=e.clientY-oy,l=Math.sqrt(dx*dx+dy*dy);
+ if(l>R){dx*=R/l;dy*=R/l;}knob.style.transform='translate('+dx+'px,'+dy+'px)';
+ var sx=dx/R,sy=dy/R;if(!analog){var m=Math.sqrt(sx*sx+sy*sy);if(m>=DIGI){sx/=m;sy/=m;}}stick(sx,sy);}
+zone.addEventListener('pointerdown',function(e){e.preventDefault();if(sid!==null)return;sid=e.pointerId;
+ try{zone.setPointerCapture(sid);}catch(_){}zone.classList.add('held');place(e.clientX,e.clientY);move(e);});
+zone.addEventListener('pointermove',function(e){if(e.pointerId===sid){e.preventDefault();move(e);}});
+['pointerup','pointercancel','lostpointercapture'].forEach(function(t){zone.addEventListener(t,function(e){
+ if(e.pointerId!==sid)return;sid=null;zone.classList.remove('held');knob.style.transform='';
+ base.style.left='';base.style.top='';stick(0,0);});});
+// ===== A / B / START: cada botao segue o proprio dedo (multitoque) =====
 document.querySelectorAll('[data-b]').forEach(function(el){
  var k=el.dataset.b,id=null;
  el.addEventListener('pointerdown',function(e){e.preventDefault();if(id!==null)return;id=e.pointerId;
-  try{el.setPointerCapture(id);}catch(_){}el.classList.add('on');buzz();setBit(k,true);st.textContent=names[k];});
+  try{el.setPointerCapture(id);}catch(_){}el.classList.add('on');buzz(18);if(setBit(k,true))send();st.textContent=names[k];});
  ['pointerup','pointercancel','lostpointercapture'].forEach(function(t){el.addEventListener(t,function(e){
-  if(e.pointerId!==id)return;id=null;el.classList.remove('on');setBit(k,false);});});
+  if(e.pointerId!==id)return;id=null;el.classList.remove('on');if(setBit(k,false))send();});});
 });
-document.querySelectorAll('.btn').forEach(function(el){el.addEventListener('contextmenu',function(e){e.preventDefault();});});
-document.addEventListener('visibilitychange',function(){if(document.hidden){bits=0;push();}});
-var sel=document.getElementById('select');
-sel.addEventListener('pointerdown',function(e){e.preventDefault();sel.classList.add('on');
- vib=!vib;st.textContent='VIBRACAO '+(vib?'LIGADA':'DESLIGADA');buzz();});
-['pointerup','pointercancel','pointerleave'].forEach(function(t){
- sel.addEventListener(t,function(){sel.classList.remove('on');});});
-push();
+document.addEventListener('contextmenu',function(e){e.preventDefault();});
+document.addEventListener('visibilitychange',function(){if(document.hidden){bits=0;ax=ay=0;send();}});
+// ===== ferramentas =====
+var bm=document.getElementById('mode'),bv=document.getElementById('vib'),bf=document.getElementById('fs');
+function tools(){bm.textContent=analog?'ANALOGICO':'8 DIRECOES';bv.textContent='VIBRA '+(vib?'ON':'OFF');}
+bm.onclick=function(){analog=!analog;LS.cbMode=analog?'':'cruz';tools();stick(0,0);
+ st.textContent=analog?'JOYSTICK ANALOGICO: PASSO PELA FORCA':'8 DIRECOES: SEMPRE CORRE';buzz();};
+bv.onclick=function(){vib=!vib;LS.cbVib=vib?'1':'0';tools();st.textContent='VIBRACAO '+(vib?'LIGADA':'DESLIGADA');buzz();};
+var de=document.documentElement;
+if(!(de.requestFullscreen||de.webkitRequestFullscreen))bf.style.display='none';
+bf.onclick=function(){var f=de.requestFullscreen||de.webkitRequestFullscreen;
+ if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return;}
+ try{var p=f.call(de);if(p&&p.then)p.then(function(){if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){});},function(){});}catch(_){}};
+tools();send();
 </script></body></html>)HTML";
 
 static unsigned long vLastMs = 0;   // ultimo pacote do celular
@@ -944,8 +960,19 @@ static long vSeq = -1;
 static bool vLinked = false;        // celular mandou algo recentemente
 static void releaseVirtual() {
   vLeft = vRight = vUp = vDown = vA = vB = vStart = false;
+  vAx = vAy = 0;
+}
+// le um eixo -100..100 do pedido; fora disso, corta
+static float stickAxis(const char* k) {
+  String v = webServer.arg(k);
+  if (v.length() == 0) return 0;
+  long n = v.toInt();
+  if (n > 100) n = 100;
+  if (n < -100) n = -100;
+  return n / 100.0f;
 }
 // /s?m=<bitmask>&n=<carimbo>: estado inteiro do controle (v0.4.0)
+// v0.11.0: &x=..&y=.. (-100..100) com o joystick analogico
 static void handleState() {
   long n = webServer.arg("n").toInt();
   long m = webServer.arg("m").toInt();
@@ -954,6 +981,9 @@ static void handleState() {
     vSeq = n;
     vUp = m & 1; vDown = m & 2; vLeft = m & 4; vRight = m & 8;
     vA = m & 16; vB = m & 32; vStart = m & 64;
+    vAx = stickAxis("x"); vAy = stickAxis("y");
+    float l = sqrtf(vAx * vAx + vAy * vAy);
+    if (l > 1) { vAx /= l; vAy /= l; }   // nunca mais rapido que o maximo
   }
   vLastMs = millis();
   vLinked = true;
@@ -3046,8 +3076,8 @@ static void drawHelp() {
     {"CRYPTBOUND-CTRL (sem senha)", C_GOLD},
     {"3. O portal abre sozinho;", C_BONE},
     {"se nao abrir: 192.168.4.1", C_BONE},
-    {"Direcional anda (8 direcoes)", C_MUTED},
-    {"A age (segure: carrega) B+dir dash", C_MUTED},
+    {"Joystick: pouco anda, tudo corre", C_MUTED},
+    {"A age (segure: carrega) B+stick dash", C_MUTED},
     {"START abre o mapa e o diario", C_MUTED},
     {"SEM CELULAR: B gira/anda, +A dash", C_FLAME},
     {"A age/ataca (mira sozinho) A+B mapa", C_FLAME},
@@ -3068,11 +3098,11 @@ static const char* LOADING_TIPS[] = {
   "Dica: segurar A+B abre o mapa do mundo",
   "Dica: o Tumulo Secreto tem parede falsa",
   "Dica: com 8 almas o Guardiao sente dor",
-  "Dica: no celular da para ir na diagonal",
+  "Dica: joystick do celular anda devagar",
   "Dica: placas contam a historia",
   "Dica: segure e solte BtnA: explosao!",
   "Dica: voce renasce na ultima vela acesa",
-  "Dica: ha 3 baus escondidos pela cripta",
+  "Dica: ha 4 baus escondidos pela cripta",
   "Dica: no mapa, BtnB abre o Diario",
   "Dica: 14 almas = final verdadeiro",
   "Dica: ache as 6 memorias do Sineiro",
@@ -4997,7 +5027,17 @@ static void updatePlay() {
   }
 
   float mx = 0, my = 0;
-  if (vLeft || vRight || vUp || vDown) {  // direcional do celular
+  float stickMag = sqrtf(vAx * vAx + vAy * vAy);
+  if (stickMag > STICK_DEAD) {  // joystick analogico (v0.11.0): empurrar
+    // pouco anda devagar (35%), empurrar ate o fim corre o normal
+    float k = (stickMag - STICK_DEAD) / (0.85f - STICK_DEAD);
+    if (k > 1) k = 1;
+    float sp = 0.35f + 0.65f * k;
+    mx = vAx / stickMag * sp;
+    my = vAy / stickMag * sp;
+    if (fabsf(vAx) > fabsf(vAy)) facing = vAx > 0 ? DIR_RIGHT : DIR_LEFT;
+    else facing = vAy > 0 ? DIR_DOWN : DIR_UP;
+  } else if (vLeft || vRight || vUp || vDown) {  // direcional do celular
     mx = (vRight ? 1 : 0) - (vLeft ? 1 : 0);
     my = (vDown ? 1 : 0) - (vUp ? 1 : 0);
     if (mx && my) { mx *= 0.7071f; my *= 0.7071f; }
@@ -5016,7 +5056,7 @@ static void updatePlay() {
   }
   float stepOx = px, stepOy = py;
   // capa de cinzas (v0.9.0): dash curto na direcao do passo, sem dano
-  bool phoneDir = vLeft || vRight || vUp || vDown;
+  bool phoneDir = vLeft || vRight || vUp || vDown || stickMag > STICK_DEAD;
   bool wantDash = (inA && heldB && millis() - bDownMs > 300) ||   // andando + A
                   (inB && phoneDir);                              // celular: B + direcional
   if (wantDash && hasCape() && millis() >= dashReadyMs && millis() >= dashUntil) {
@@ -5250,7 +5290,8 @@ static uint8_t baseBrightness = 128;
 // economia de bateria: escurece a tela depois de 45s sem toque;
 // o primeiro toque so acorda (nao conta como comando)
 static void powerSaveTick() {
-  bool any = heldA || heldB || vUp || vDown || vLeft || vRight || vStart;
+  bool any = heldA || heldB || vUp || vDown || vLeft || vRight || vStart ||
+             vAx != 0 || vAy != 0;
   if (any) {
     if (dimmed) {
       dimmed = false;

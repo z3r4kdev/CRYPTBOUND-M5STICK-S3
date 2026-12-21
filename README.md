@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/30e63c04-58db-4bb7-a7c0-4beb3100227f
   <img src="https://img.shields.io/badge/plataforma-M5StickS3-342252?style=for-the-badge" alt="Plataforma M5StickS3">
   <img src="https://img.shields.io/badge/chip-ESP32--S3-1c1232?style=for-the-badge" alt="Chip ESP32-S3">
   <img src="https://img.shields.io/badge/framework-Arduino%20%2B%20M5Unified-46385e?style=for-the-badge" alt="Arduino + M5Unified">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-v0.10.0-5c1218?style=for-the-badge" alt="Versão v0.10.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-v0.11.0-5c1218?style=for-the-badge" alt="Versão v0.11.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-2c203e?style=for-the-badge" alt="Licença MIT">
 </p>
 
@@ -74,7 +74,48 @@ de progresso e etapas reais (mundo → almas → trilha → Wi-Fi do controle),
 com dicas da cripta rotativas. Sem paciência? **BtnA pula** depois de 2,6s.
 Continuar, novo jogo e capítulos têm um loading curto no mesmo estilo.
 
-## 🏆 Novidade da v0.10.0 — conquistas, a onda do sino e passos que soam
+## 🕹️ Novidade da v0.11.0 — controle do celular com joystick
+
+O controle Wi-Fi foi refeito:
+
+- 🕹️ **Joystick analógico** no lugar da cruz. Ele é **flutuante**: nasce onde o polegar
+  encosta, em qualquer ponto do lado esquerdo da tela, então não precisa mirar.
+  **Empurrar pouco anda devagar** (a partir de 35% da velocidade) e **empurrar até o fim
+  corre** normal. A Vela vira para o lado que você aponta. Nos menus, o joystick funciona
+  como setas
+- 🔴 **Botões bem maiores**: A e B crescem com a tela (de ~100 a 170 px), e o
+  **START · MAPA** virou um botão largo no centro
+- 🎚️ **Modo 8 direções**: um toque em `ANALOGICO` troca para o jeito antigo (sempre
+  velocidade cheia, só 8 direções). O celular lembra a escolha, e a da vibração também
+- ⛶ **Tela cheia** com um toque (o navegador também tenta travar em paisagem, onde
+  permitido)
+- 📶 **Conexão à vista**: o LED do topo fica verde ou pisca vermelho, e mostra o tempo de
+  resposta (`LINK 23ms`). A tela do controle mostra a direção e uma barra com a força do
+  joystick
+- ⚡ **Mais leve para o Wi-Fi do jogo**: só um pedido por vez (nada de fila), com envio
+  imediato quando algo muda. O batimento continua: se o celular sair da rede, o jogo solta
+  tudo em 0,8 s
+- 📱 **Em pé ou deitado**: em pé, o joystick e o A/B ficam embaixo, perto dos polegares
+- Funciona com a página antiga ainda aberta: sem os eixos novos, o jogo usa só as setas
+
+<table>
+  <tr>
+    <td align="center" width="68%">
+      <img src="assets/controle-celular.png" alt="Controle do celular deitado: joystick analógico à esquerda, tela LCD com a direção e a força, START · MAPA no centro, botões A e B grandes à direita" width="100%"><br>
+      <sub><b>Deitado</b> — joystick empurrado para cima e à direita, A apertado</sub>
+    </td>
+    <td align="center" width="32%">
+      <img src="assets/controle-celular-retrato.png" alt="Controle do celular em pé: tela LCD no alto, joystick e botões A/B embaixo" width="100%"><br>
+      <sub><b>Em pé</b> — controles embaixo</sub>
+    </td>
+  </tr>
+</table>
+
+> As duas imagens são **capturas da página de verdade**, tiradas da string `GAMEPAD_HTML` do
+> firmware e abertas num Chromium (`scripts/gen_controller.js`). Não são foto de um celular
+> real ligado ao M5StickS3.
+
+## 🏆 Da v0.10.0 — conquistas, a onda do sino e passos que soam
 
 - 🏆 **Conquistas**: 10, numa tela nova depois das memórias (mapa → B diário → B
   memórias → B **conquistas** → B volta ao mapa). Cada uma mostra o que falta
@@ -132,7 +173,7 @@ Continuar, novo jogo e capítulos têm um loading curto no mesmo estilo.
 </table>
 
 > O trailer acima é da v0.8.0 (o player usa o vídeo enviado ao GitHub); capa, morcegos,
-> conquistas e a onda do sino ainda não aparecem nele.
+> conquistas, a onda do sino e o joystick ainda não aparecem nele.
 
 ## 🦇 Da v0.9.0 — capa, morcegos e a noite
 
@@ -383,14 +424,15 @@ O M5StickS3 sobe a própria rede Wi-Fi e o celular vira um **controle retrô per
 3. No celular, abra o Wi-Fi e conecte na rede **CRYPTBOUND-CTRL** — **não tem senha**
 4. A página do controle **abre sozinha** (portal cativo). Se não abrir, abra o
    navegador e acesse **http://192.168.4.1**
-5. **Jogue pelo celular**: direcional para explorar (arraste o dedo para trocar de
-   direção), **A** interage/ataca (segure para carregar), **B** anda na direção que a
-   Vela olha e **START/MAPA** abre o mapa do mundo
+5. **Jogue pelo celular**: **joystick** para explorar (encoste o polegar em qualquer ponto
+   do lado esquerdo; pouco empurrado anda devagar), **A** interage/ataca (segure para
+   carregar), **B** volta nos menus e, com a capa, faz o **dash** junto com o joystick, e
+   **START · MAPA** abre o mapa do mundo
 
 <table>
   <tr>
     <td align="center" width="55%">
-      <img src="assets/controle-celular.png" alt="Controle retrô do CRYPTBOUND no celular: carcaça de portátil antigo, tela LCD com caveirinha, cruz, A, B, SELECT e START" width="100%"><br>
+      <img src="assets/controle-celular.png" alt="Controle retrô do CRYPTBOUND no celular: carcaça de portátil antigo, joystick, tela LCD, START · MAPA e os botões A e B grandes" width="100%"><br>
       <sub><b>No celular</b> — o controle retrô que abre ao conectar na rede do jogo (vire o celular de lado!)</sub>
     </td>
     <td align="center" width="45%">
@@ -846,16 +888,20 @@ e também na telinha do aparelho (menu → **Como jogar**). Resumo dos botões d
 
 | No celular | O que faz |
 |---|---|
-| 🕹️ **Direcional** | Explora em 8 direções, com diagonais — arraste o dedo para trocar de direção sem soltar |
+| 🕹️ **Joystick** | Anda em qualquer direção. Nasce onde o polegar encosta (lado esquerdo). Zona morta pequena no centro; pouco empurrado = devagar (35%), até o fim = normal. Nos menus vale como setas (a partir de ~42% do curso) |
 | 🅰️ **A** | Interage (NPC/placa/baú/altar) ou ataca com a chama; segure para carregar |
-| 🅱️ **B** | Anda na direção que a Vela olha · com o **direcional** apertado e a capa: **dash** |
-| 🗺️ **START** | Abre o mapa do mundo (e volta ao jogo) |
-| 📳 **SELECT** | Liga/desliga a vibração do toque |
-| 💀 **Tela do controle** | Mostra o status (conectado / sem conexão) e o último botão apertado |
+| 🅱️ **B** | Volta nos menus, passa páginas · com o **joystick** empurrado e a capa: **dash** |
+| 🗺️ **START · MAPA** | Abre o mapa do mundo (e volta ao jogo) |
+| ⛶ **TELA CHEIA** | Esconde a barra do navegador (some se o navegador não deixar) |
+| 🎚️ **ANALOGICO / 8 DIRECOES** | Troca o joystick entre analógico e 8 direções a toda velocidade |
+| 📳 **VIBRA ON/OFF** | Liga/desliga a vibração do toque |
+| 💀 **Tela do controle** | Status (conectado / sem conexão), direção atual e barra com a força do joystick; no topo, LED e tempo de resposta |
 
-Por baixo, a página manda o **estado inteiro** do controle num único número e repete a
-cada 180 ms enquanto algo estiver apertado; sem notícia do celular por 800 ms, o jogo
-solta tudo. Pacotes atrasados são descartados. O menu mostra **Celular conectado!**
+Por baixo, a página manda o **estado inteiro** do controle num único pedido
+(`/s?m=<botões>&n=<carimbo>&x=<-100..100>&y=<-100..100>`), um pedido por vez: se algo
+muda durante um envio, ele sai logo que o anterior termina. Enquanto algo está apertado,
+repete a cada 150 ms; parado, manda um batimento a cada 1,5 s. Sem notícia do celular
+por 800 ms, o jogo solta tudo. Pacotes atrasados são descartados. O menu mostra **Celular conectado!**
 quando o controle está falando com o jogo.
 
 Dá pra ligar/desligar no menu (**WiFi controle: ON/OFF**) — ao ligar, a tela de ajuda
@@ -910,7 +956,7 @@ O progresso fica na memória interna do M5StickS3 (NVS), sem cartão:
 - **O que salva**: posição exata e direção da Vela, almas, chaves, baús (o da capa é a própria capa), memórias, portão
   do atalho, segredos, dobres, badalo, reflexos visitados no Avesso, conquistas (essas ficam mesmo no "Novo jogo"), modo festa, vida máxima, bota, checkpoint, regiões visitadas, capítulo liberado, finais,
   tempo de jogo, mortes, volume e Wi-Fi
-- **Saves antigos**: os das versões 0.1 a 0.9 continuam valendo (quem salvou dentro do Avesso pequeno da v0.7.0 volta ao Cemitério). O jogo migra o que existe
+- **Saves antigos**: os das versões 0.1 a 0.10 continuam valendo (quem salvou dentro do Avesso pequeno da v0.7.0 volta ao Cemitério). O jogo migra o que existe
   e começa do zero só o que é novo. Valores corrompidos são corrigidos ao carregar
 - **Começar de novo**: menu → **Novo jogo** pede um segundo BtnA antes de apagar.
   **Continuar** volta exatamente de onde você parou
@@ -945,7 +991,8 @@ mapa e bordas, todo item/NPC/baú em tile andável, **alcançabilidade** de cada
 região e do altar seguindo a ordem das chaves, save v3 e migração de saves antigos
 (e saves corrompidos), ordem das tabelas da trilha, combate e mira automática, ataque
 carregado, as fases do Guardião (sem nunca sair do trono), baús, checkpoints, corações,
-o protocolo do controle web (batimento, pacotes atrasados), a história (prólogo → capítulo 1,
+o protocolo do controle web (batimento, pacotes atrasados; joystick: eixos, corte,
+zona morta, andar devagar x correr, diagonal, dash pelo joystick, página antiga sem eixos), a história (prólogo → capítulo 1,
 memórias, alavanca e portão, epílogo, Catacumbas só com a chave de pedra), os 7 segredos
 (o patinho nunca sai da água), o mundo inverso (cada tile é o reflexo certo da cripta, só se
 chega pelas fendas, as fendas não abrem atalho nenhum na cripta, chegada no reflexo, nomes ao
@@ -966,6 +1013,7 @@ As imagens do README:
 python3 scripts/gen_media.py      # precisa do M5GFX (~/Arduino/libraries/M5GFX ou M5GFX_SRC=...)
 python3 scripts/gen_video.py      # vídeo loading → menu (precisa de ffmpeg)
 python3 scripts/gen_trailer.py    # trailer com som, cenas jogadas pelo firmware
+node scripts/gen_controller.js    # capturas da página do controle (precisa do playwright)
 ```
 
 ## ⚙️ Por dentro

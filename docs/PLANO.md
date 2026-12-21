@@ -5,7 +5,24 @@ Este plano é atualizado a cada entrega; a rotina diária avança **um item por
 dia**, sempre com README e imagens fiéis ao firmware, sem quebrar o save de
 quem já joga.
 
-## Estado atual (v0.10.0 — 2026-12-13, conquistas e a onda do sino)
+## Estado atual (v0.11.0 — 2026-12-21, controle com joystick)
+
+A v0.11.0 atende ao pedido "melhore o controle Wi-Fi, coloque um joystick,
+aumente os botões":
+
+- [x] Joystick analógico flutuante (nasce onde o polegar encosta); o jogo
+  recebe x/y (-100..100) e anda de 35% a 100% da velocidade conforme a força
+- [x] A, B e START bem maiores (A/B de ~100 a 170 px); layout em pé e deitado
+- [x] Modo 8 direções (o jeito antigo), vibração e tela cheia; escolhas
+  lembradas no celular
+- [x] LED/tempo de resposta, barra de força; um pedido por vez no Wi-Fi
+- [x] Página antiga continua funcionando (sem eixos = só setas)
+- [x] Testes do protocolo e do andar analógico; imagens do controle agora
+  são capturas da página real (`scripts/gen_controller.js`)
+- [ ] Testar num celular de verdade ligado ao M5StickS3 (latência real do
+  Wi-Fi do aparelho, tamanho do polegar)
+
+### v0.10.0 — conquistas e a onda do sino
 
 A v0.10.0 atende ao pedido "faça mais melhorias":
 

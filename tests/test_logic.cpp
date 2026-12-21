@@ -438,6 +438,67 @@ static void testWebController() {
   CHECK(vLeft, "protocolo antigo /input");
   wifiStop();
   CHECK(!vLeft && !vUp, "wifiStop nao soltou");
+
+  // v0.11.0: joystick analogico (&x=&y= em -100..100)
+  resetAll();
+  wifiStart();
+  vSeq = -1;
+  webServer.request("/s", {{"m", "8"}, {"n", "10"}, {"x", "50"}, {"y", "-25"}});
+  CHECK(std::fabs(vAx - 0.5f) < 1e-4f && std::fabs(vAy + 0.25f) < 1e-4f && vRight,
+        "eixos do joystick (%f %f)", vAx, vAy);
+  webServer.request("/s", {{"m", "0"}, {"n", "11"}});   // pagina antiga: sem eixos
+  CHECK(vAx == 0 && vAy == 0, "pacote sem eixos manteve o analogico");
+  webServer.request("/s", {{"m", "0"}, {"n", "12"}, {"x", "900"}, {"y", "-900"}});
+  CHECK(std::fabs(std::sqrt(vAx * vAx + vAy * vAy) - 1) < 1e-3f, "eixos fora da faixa nao cortados");
+  webServer.request("/s", {{"m", "0"}, {"n", "13"}, {"x", "lixo"}, {"y", ""}});
+  CHECK(vAx == 0 && vAy == 0, "eixo invalido");
+  webServer.request("/s", {{"m", "0"}, {"n", "14"}, {"x", "70"}, {"y", "0"}});
+  g_fakeMs += 900;
+  wifiTick();
+  CHECK(vAx == 0 && vAy == 0, "batimento nao soltou o joystick");
+  // andar: pouco empurrado anda devagar, ate o fim corre; vira para o lado
+  auto walk = [&](const char* x, const char* y, int frames) {
+    for (int i = 0; i < MAX_GHOST; i++) ghosts[i].alive = false;
+    for (int i = 0; i < N_BATS; i++) bats[i].alive = false;
+    px = 23 * TILE + 8; py = 22 * TILE + 8; state = ST_PLAY;
+    curRegion = regionAt(px, py); curZone = zoneAt(px, py);
+    prevTileChar = tileAt((int)(px / TILE), (int)(py / TILE));
+    float x0 = px, y0 = py;
+    for (int f = 0; f < frames; f++) {
+      static long n = 100;
+      webServer.request("/s", {{"m", "0"}, {"n", std::to_string(++n)}, {"x", x}, {"y", y}});
+      g_fakeMs += 16; loop();
+    }
+    return std::make_pair(px - x0, py - y0);
+  };
+  auto slow = walk("25", "0", 20);
+  auto full = walk("100", "0", 20);
+  CHECK(slow.first > 0.5f && full.first > slow.first * 2,
+        "joystick: devagar %f x cheio %f", slow.first, full.first);
+  CHECK(facing == DIR_RIGHT, "joystick nao virou a Vela");
+  auto dz = walk("8", "5", 20);
+  CHECK(dz.first == 0 && dz.second == 0, "zona morta andou (%f %f)", dz.first, dz.second);
+  auto up = walk("0", "-100", 20);
+  CHECK(up.second < -10 && facing == DIR_UP, "joystick para cima (%f)", up.second);
+  auto diag = walk("70", "70", 20);
+  CHECK(diag.first > 5 && diag.second > 5, "diagonal analogica (%f %f)", diag.first, diag.second);
+  auto zero = walk("0", "0", 5);
+  CHECK(zero.first == 0 && zero.second == 0, "joystick solto ainda anda");
+  // dash pelo joystick (B + stick, sem setas): so com a capa
+  chestsMask = 1u << CAPE_CHEST;
+  dashUntil = dashReadyMs = 0;
+  walk("40", "0", 2);
+  vSeq = -1;
+  webServer.request("/s", {{"m", "32"}, {"n", "1"}, {"x", "40"}, {"y", "0"}});
+  g_fakeMs += 16; loop();
+  CHECK(g_fakeMs < dashUntil && dashDx > 0.99f, "dash com o joystick (%f)", dashDx);
+  // a pagina do controle: um joystick e botoes grandes
+  std::string html(GAMEPAD_HTML);
+  CHECK(html.find("id=\"zone\"") != std::string::npos && html.find("&x='") != std::string::npos,
+        "pagina sem joystick");
+  CHECK(html.find("data-b=\"a\"") != std::string::npos && html.find("data-b=\"b\"") != std::string::npos &&
+        html.find("data-b=\"start\"") != std::string::npos, "pagina sem A/B/START");
+  wifiStop();
 }
 
 // roda o loop() inteiro com entradas pseudo-aleatorias: nada pode
