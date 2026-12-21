@@ -119,7 +119,8 @@ def main():
         "avesso-mudo", "avesso-placa",
         # v0.9.0
         "capa", "dash", "morcegos", "noite-1", "noite-14",
-        "onda-do-sino", "conquistas", "conquista-aviso", "avesso-hud"]
+        "onda-do-sino", "conquistas", "conquista-aviso", "avesso-hud",
+        "en-menu", "en-dialogo", "en-diario", "en-conquistas", "en-avesso"]
     for n in screens:
         save(frame(n), n + ".png")
 

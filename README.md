@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/30e63c04-58db-4bb7-a7c0-4beb3100227f
   <img src="https://img.shields.io/badge/plataforma-M5StickS3-342252?style=for-the-badge" alt="Plataforma M5StickS3">
   <img src="https://img.shields.io/badge/chip-ESP32--S3-1c1232?style=for-the-badge" alt="Chip ESP32-S3">
   <img src="https://img.shields.io/badge/framework-Arduino%20%2B%20M5Unified-46385e?style=for-the-badge" alt="Arduino + M5Unified">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-v0.11.0-5c1218?style=for-the-badge" alt="Versão v0.11.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-v0.12.0-5c1218?style=for-the-badge" alt="Versão v0.12.0">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-2c203e?style=for-the-badge" alt="Licença MIT">
 </p>
 
@@ -28,7 +28,7 @@ https://github.com/user-attachments/assets/30e63c04-58db-4bb7-a7c0-4beb3100227f
 </p>
 
 <p align="center">
-  <i>visão de cima · mundo aberto 64×48 tiles + o mundo inverso · 13 regiões · 3 capítulos · chefe com fases · 6 memórias · 7 segredos · 3 dobres perdidos · 3 finais + epílogo · trilha sonora · controle pelo celular · arte 100% por código</i>
+  <i>visão de cima · mundo aberto 64×48 tiles + o mundo inverso · 13 regiões · 3 capítulos · chefe com fases · 6 memórias · 7 segredos · 3 dobres perdidos · 3 finais + epílogo · trilha sonora · PT-BR e English · controle pelo celular · arte 100% por código</i>
 </p>
 
 ## 🎬 Como o trailer foi feito
@@ -74,7 +74,41 @@ de progresso e etapas reais (mundo → almas → trilha → Wi-Fi do controle),
 com dicas da cripta rotativas. Sem paciência? **BtnA pula** depois de 2,6s.
 Continuar, novo jogo e capítulos têm um loading curto no mesmo estilo.
 
-## 🕹️ Novidade da v0.11.0 — controle do celular com joystick
+## 🌎 Novidade da v0.12.0 — o jogo inteiro em PT-BR e English
+
+O menu de idioma chegou com o [PR #3](https://github.com/raphntc/cryptbound-m5stick-s3/pull/3)
+de **@z3r4kdev** (lá chamado de v0.5.0), feito em cima da v0.4.0. Enquanto isso, esta branch
+já tinha andado da v0.5 até a v0.11. A v0.12.0 junta as duas linhas: fica o sistema de
+idioma do PR #3, e **todo o conteúdo que veio depois** também foi traduzido para o inglês.
+
+- 🌐 **Menu → Idioma/Language**: BtnA alterna **PT-BR ↔ English** na hora. Fica salvo e
+  **não apaga o progresso** (nem o "Novo jogo" volta o idioma)
+- 📜 **Tudo traduzido**: prólogo, capítulos, finais e epílogo, memórias, NPCs, placas,
+  túmulos, baús, conquistas, segredos, dicas do loading, mapa, diário, objetivos, HUD e a
+  tela de ajuda. As traduções do PR #3 foram aproveitadas onde o texto ainda existia
+- 🪞 **O Avesso também ao contrário em inglês**: "Cemetery" vira **Yretemec**
+- 📱 **O controle do celular acompanha o idioma** do jogo (textos, status e botões)
+- 🧪 **Os testes desenham todas as telas nas duas línguas**: nenhum texto pode vazar da
+  tela e nenhuma palavra em português pode aparecer no modo English
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="assets/en-menu.png" alt="Menu em inglês com a opção Language: English selecionada" width="100%"><br><sub>Menu com <b>Language: English</b></sub></td>
+    <td align="center" width="50%"><img src="assets/en-dialogo.png" alt="Diálogo em inglês com o Bibliotecário (LIBRARIAN)" width="100%"><br><sub>O Bibliotecário, em inglês</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="assets/en-diario.png" alt="Diário da Vela em inglês com capítulo, contadores e objetivo" width="100%"><br><sub>Vela's Diary</sub></td>
+    <td align="center"><img src="assets/en-conquistas.png" alt="Tela de conquistas em inglês" width="100%"><br><sub>Achievements</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="assets/en-avesso.png" alt="O Avesso em inglês, com o nome da região escrito ao contrário e o contador de dobres" width="50%"><br><sub>O Avesso: o nome da região de trás para frente, em inglês</sub></td>
+  </tr>
+</table>
+
+> O texto em inglês do conteúdo da v0.5 à v0.11 foi escrito agora, nesta fusão. Como o resto,
+> ele foi conferido nos testes e no renderizador, **não no aparelho**.
+
+## 🕹️ Da v0.11.0 — controle do celular com joystick
 
 O controle Wi-Fi foi refeito:
 
@@ -572,7 +606,7 @@ a Vela com scroll suave. Nada de andar só para frente: norte, sul, leste, oeste
   legenda e destaca a região atual; BtnB abre o **Diário da Vela** e, de novo, as **Memórias**
 - **Save automático** em NVS: posição exata, direção, almas, chaves, baús, itens, vida
   máxima, checkpoint, regiões visitadas, memórias, portão do atalho, capítulo, finais,
-  tempo de jogo, mortes, volume e Wi-Fi (saves das versões antigas migram mantendo o progresso)
+  tempo de jogo, mortes, volume, Wi-Fi e idioma (saves das versões antigas migram mantendo o progresso)
 
 <table>
   <tr>
@@ -878,6 +912,7 @@ Pistas, sem estragar a surpresa:
 | 🧥 Dash (com a capa) | **Andando (BtnB segurado) + toque no BtnA**: dash curto, sem dano |
 | 🗺️ Abrir o mapa | **Segurar BtnA + BtnB** · no mapa, **BtnB** abre o **Diário da Vela** |
 | ↕️ Trocar opção no menu | **BtnB** · confirmar com **BtnA** (Novo jogo pede um 2º BtnA para apagar o save) |
+| 🌎 Trocar a língua | Menu → **Idioma/Language** · BtnA alterna **PT-BR ↔ English** na hora |
 | ❓ Ver como jogar | Menu → **Como jogar** (passo a passo do celular e dos botões na tela) |
 
 ## 📱 Controle pelo celular — detalhes
@@ -952,11 +987,11 @@ O progresso fica na memória interna do M5StickS3 (NVS), sem cartão:
 
 - **Quando salva**: ao pegar alma, chave, baú, memória ou segredo, ao acender um checkpoint, ao puxar
   a alavanca, ao entrar numa região nova ou num capítulo, ao renascer, nos finais, ao mudar
-  volume ou Wi-Fi, e a cada 2 minutos de jogo
+  volume, Wi-Fi ou idioma, e a cada 2 minutos de jogo
 - **O que salva**: posição exata e direção da Vela, almas, chaves, baús (o da capa é a própria capa), memórias, portão
   do atalho, segredos, dobres, badalo, reflexos visitados no Avesso, conquistas (essas ficam mesmo no "Novo jogo"), modo festa, vida máxima, bota, checkpoint, regiões visitadas, capítulo liberado, finais,
-  tempo de jogo, mortes, volume e Wi-Fi
-- **Saves antigos**: os das versões 0.1 a 0.10 continuam valendo (quem salvou dentro do Avesso pequeno da v0.7.0 volta ao Cemitério). O jogo migra o que existe
+  tempo de jogo, mortes, volume, Wi-Fi e idioma
+- **Saves antigos**: os das versões 0.1 a 0.11 (e os do PR #3, com idioma) continuam valendo (quem salvou dentro do Avesso pequeno da v0.7.0 volta ao Cemitério). O jogo migra o que existe
   e começa do zero só o que é novo. Valores corrompidos são corrigidos ao carregar
 - **Começar de novo**: menu → **Novo jogo** pede um segundo BtnA antes de apagar.
   **Continuar** volta exatamente de onde você parou
@@ -1002,7 +1037,9 @@ invencível, por cima dos espinhos, esfria, pelos dois jeitos de apertar), os mo
 (faixa, senoide, dano, golpe, explosão, volta), as conquistas (cada condição, aviso sem
 atropelar, save, saves antigos, ficam no novo jogo, os 12 reflexos alcançáveis, telas sem
 texto encostando), a onda do sino (só com 1 de vida, dentro ileso, borda fere, dash
-atravessa), o tom dos passos por chão e ~60 mil quadros do `loop()`
+atravessa), o tom dos passos por chão, os dois idiomas (cada tela desenhada em PT-BR e em
+English, sem texto vazando e sem português sobrando no inglês; idioma salvo e corrigido se
+corrompido; a página do controle no idioma do jogo) e ~60 mil quadros do `loop()`
 com entradas aleatórias — além de medir **todo texto desenhado** para pegar frases que
 vazariam da tela de 240×135. Roda no CI com AddressSanitizer/UBSan.
 CI verde não é teste no aparelho: brilho, som e desempenho reais só no M5StickS3.

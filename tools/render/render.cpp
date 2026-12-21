@@ -276,6 +276,54 @@ static void renderV09() {
   resetProgress();
 }
 
+// ---- v0.12.0: o jogo em ingles (idioma do PR #3, agora no jogo todo) ----
+static void playAv(float ctx, float cty, Dir dir, int souls);
+static void renderEnglish() {
+  language = LANG_EN;
+  // menu com o item de idioma selecionado
+  resetProgress();
+  g_fakeMs = 950000;
+  state = ST_MENU; stateMs = g_fakeMs - 3600; menuSel = 5;
+  flamesMask = firstN(5); keysMask = 1;
+  drawMenu();
+  shot("en-menu");
+  // conversa com o Bibliotecario, depois da chave do silencio
+  g_fakeMs = 951000;
+  play(30, 10.2f, DIR_RIGHT, 6, 3);
+  for (int i = 0; i < MAX_GHOST; i++) ghosts[i].alive = false;
+  openDialog(NPCS_EN[1].title, npcLines(1), 4, C_FLAME, 2);
+  dialogLine = 2;
+  drawPlay();
+  drawCurrentDialog();
+  shot("en-dialogo");
+  // diario no meio do jogo
+  g_fakeMs = 952000;
+  play(33, 20, DIR_RIGHT, 5, 1);
+  maxLives = 4; chestsMask = 1; pagesMask = 0x3; deaths = 2; playSeconds = 23 * 60 + 41;
+  curZone = 1;
+  drawDiary();
+  shot("en-diario");
+  // conquistas
+  g_fakeMs = 953000;
+  play(23, 22, DIR_DOWN, 9, 1);
+  pagesMask = 0x0F; chestsMask = 0x7; eggsMask = 0x1F; avVisitedMask = 0x1F;
+  achMask = 0; achRefresh(false); achMask |= 1u << 6;
+  drawAchievements();
+  shot("en-conquistas");
+  achMask = 0;
+  // o Avesso: nome ao contrario em ingles e a busca dos dobres
+  g_fakeMs = 954000;
+  playAv(22, 21.6f, DIR_LEFT, 8);
+  dobresMask = 1;
+  char nm[24];
+  avName(curAvRegion, nm, sizeof(nm));
+  toastNow(nm);
+  drawPlay();
+  shot("en-avesso");
+  resetProgress();
+  language = LANG_PT;
+}
+
 // ---- v0.10.0: conquistas, onda do sino, HUD do Avesso ----
 static void playAv(float ctx, float cty, Dir dir, int souls);
 static void renderV10() {
@@ -1071,6 +1119,7 @@ int main(int argc, char** argv) {
     renderAvesso();
     renderV09();
     renderV10();
+    renderEnglish();
     renderGif();
     renderMenus();
     renderCutscenes();

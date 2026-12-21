@@ -39,6 +39,8 @@ enum textdatum_t { top_left = 0, middle_left = 4, middle_center = 5,
 struct TextOverflow { std::string text; int x, y; };
 extern std::vector<TextOverflow> g_textOverflows;
 extern long g_drawCalls;
+extern std::vector<std::string> g_drawnTexts;   // tudo o que foi escrito
+extern bool g_recordTexts;                       // (so quando o teste pede)
 
 namespace lgfx {
 class LovyanGFX {
@@ -69,6 +71,7 @@ class LovyanGFX {
   int textWidth(const char* s) const { return (int)std::strlen(s) * 6 * size_; }
   void drawString(const char* s, int x, int y) {
     g_drawCalls++;
+    if (g_recordTexts && *s) g_drawnTexts.push_back(s);
     int w = textWidth(s), x0 = x;
     if (datum_ == middle_center) x0 = x - w / 2;
     else if (datum_ == middle_right) x0 = x - w;

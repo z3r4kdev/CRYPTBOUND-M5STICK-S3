@@ -7,6 +7,7 @@
 //
 //    g++ -std=c++17 -I tests/stubs tests/test_logic.cpp -o t && ./t
 // ============================================================
+#include <cctype>
 #include <cstdio>
 #include <map>
 #include <queue>
@@ -20,6 +21,8 @@
 
 unsigned long g_fakeMs = 1000;
 std::vector<TextOverflow> g_textOverflows;
+std::vector<std::string> g_drawnTexts;
+bool g_recordTexts = false;
 long g_drawCalls = 0;
 std::map<std::string, double> g_nvs;
 FakeM5 M5;
@@ -85,6 +88,7 @@ static bool touchable(const std::set<std::pair<int, int>>& r, int tx, int ty) {
 
 static void resetAll() {
   g_nvs.clear();
+  language = LANG_PT;
   resetProgress();
   volumeLvl = 2;
   applyVolume();
@@ -436,6 +440,22 @@ static void testWebController() {
   CHECK(vUp, "virada do relogio nao aceita");
   webServer.request("/input", {{"b", "left"}, {"s", "1"}});
   CHECK(vLeft, "protocolo antigo /input");
+  // PR #3: a pagina do controle acompanha o idioma do jogo
+  language = LANG_EN;
+  webServer.request("/s", {{"m", "0"}, {"n", "900100"}});
+  CHECK(webServer.lastBody == "en", "gamepad nao recebeu idioma EN (%s)",
+        webServer.lastBody.c_str());
+  webServer.request("/", {});
+  CHECK(webServer.lastHeaders["Set-Cookie"].find("cb_lang=en") != std::string::npos,
+        "gamepad sem cookie de idioma");
+  language = LANG_PT;
+  webServer.request("/s", {{"m", "0"}, {"n", "900200"}});
+  CHECK(webServer.lastBody == "pt", "gamepad nao voltou para PT-BR");
+  {
+    std::string html(GAMEPAD_HTML);
+    CHECK(html.find("en:{fs:'FULLSCREEN'") != std::string::npos && html.find("cb_lang=") != std::string::npos,
+          "pagina sem os textos em ingles");
+  }
   wifiStop();
   CHECK(!vLeft && !vUp, "wifiStop nao soltou");
 
@@ -501,6 +521,230 @@ static void testWebController() {
   wifiStop();
 }
 
+// ---------- idiomas (PR #3, ampliado na v0.12.0) ----------
+static void pressA();
+static bool asciiOnly(const char* t) {
+  for (const unsigned char* p = (const unsigned char*)t; *p; p++)
+    if (*p >= 128) return false;
+  return true;
+}
+// palavras que so existem em portugues: no modo English nenhuma pode
+// aparecer na tela (pega texto que ficou sem traducao)
+static const char* const PT_WORDS[] = {
+  "de", "voce", "nao", "alma", "almas", "chave", "chaves", "fantasma",
+  "fantasmas", "capitulo", "capitulos", "guardiao", "memoria", "memorias",
+  "dica", "vida", "tempo", "mortes", "ao", "da", "das", "dos", "segure",
+  "volta", "conquista", "conquistas", "segredo", "segredos", "mapa",
+  "diario", "avesso", "dobre", "dobres", "mudo", "sombra", "sineiro", "bau",
+  "baus", "cripta", "com", "para", "uma", "um", "sem", "esta", "aqui",
+  "abre", "anda", "trancada", "acesa", "regioes", "objetivo", "proxima",
+  "feito", "comecar", "continuar", "jogar", "idioma", "celular", "rede",
+  "festa", "pedra", "silencio", "fenda", "reflexo", "badalo", "morcego",
+};
+static std::string ptWordIn(const std::string& text) {
+  std::string w;
+  auto check = [&](std::string& cur) -> bool {
+    for (auto& c : cur) c = (char)std::tolower((unsigned char)c);
+    for (const char* p : PT_WORDS) if (cur == p) return true;
+    cur.clear();
+    return false;
+  };
+  for (char c : text) {
+    if (std::isalpha((unsigned char)c)) { w += c; continue; }
+    if (!w.empty() && check(w)) return w;
+  }
+  if (!w.empty() && check(w)) return w;
+  return "";
+}
+static void checkLine(const char* t, size_t maxLen, const char* what, int i, int l) {
+  CHECK(t && asciiOnly(t) && std::strlen(t) <= maxLen, "%s %d/%d (%s): %s", what, i, l,
+        LANG_NAMES[language], t ? t : "(nulo)");
+  if (t && isEn()) {
+    std::string w = ptWordIn(t);
+    CHECK(w.empty(), "%s %d/%d sem traducao (\"%s\"): %s", what, i, l, w.c_str(), t);
+  }
+}
+static void drawAllScreens() {
+  unlockedZone = 0; finishedTrue = false;
+  for (int i = 0; i < MENU_ITEMS; i++) { menuSel = (uint8_t)i; drawMenu(); }
+  newGameArmUntil = g_fakeMs + 1000; menuSel = 1; drawMenu(); newGameArmUntil = 0;
+  partyMode = true; drawMenu(); partyMode = false;
+  drawHelp(); drawChapters();
+  unlockedZone = 2; drawChapters();
+  loadingBoot = true;
+  for (int st = 0; st < 5; st++) {
+    loadingStage = (uint8_t)st;
+    loadingStartMs = g_fakeMs - (unsigned long)(st * 1500 + 100);
+    drawLoading();
+  }
+  for (int k = 0; k < N_TIPS * 2 + 2; k++) {   // todas as dicas e o "pula"
+    loadingStartMs = g_fakeMs - 2700 - (unsigned long)k * 2400;
+    drawLoading();
+  }
+  loadingBoot = false; loadingStartMs = g_fakeMs;
+  beginLoading(false, ST_PLAY, zoneTitle(1)); drawLoading();
+  const Script* all[] = {&SC_PROLOGUE, &INTRO[0], &INTRO[1], &INTRO[2], &SC_OUTRO,
+                         &SC_OUTRO_TRUE, &SC_EPILOGUE, &SC_OUTRO_BELL, &SC_KEY0,
+                         &SC_KEY1, &SC_GUARDIAN, &SC_LEVER, &SC_PORTAL, &SC_MUDO,
+                         &SC_BADALO};
+  for (const Script* sc : all)
+    for (int l = 0; l < sc->n; l++) {
+      cutScript = sc; cutLine = (uint8_t)l; drawCutscene();
+      drawDialogBox(scriptTitle(*sc), scriptLines(*sc)[l], C_GOLD);
+    }
+  // dialogos pelo mesmo caminho do jogo (openDialog + caixa)
+  for (int i = 0; i < N_NPCS; i++)
+    for (int after = 0; after < 2; after++) {
+      const char* const* ls = after ? TR(NPC_AFTER[i], NPC_AFTER_EN[i])
+                                    : TR(NPCS[i].lines, NPCS_EN[i].lines);
+      for (int l = 0; l < 4; l++) drawDialogBox(TR(NPCS[i].name, NPCS_EN[i].title), ls[l], C_FLAME);
+    }
+  for (int i = 0; i < N_SIGNS; i++)
+    for (int l = 0; l < 4; l++)
+      drawDialogBox(TR(SIGNS[i].title, SIGNS_EN[i].title), TR(SIGNS[i].lines, SIGNS_EN[i].lines)[l], C_GOLD);
+  for (int i = 0; i < 3; i++)
+    for (int l = 0; l < 4; l++)
+      drawDialogBox(TR(TOMBS[i].title, TOMBS_EN[i].title), TR(TOMBS[i].lines, TOMBS_EN[i].lines)[l], C_BONE_D);
+  for (int i = 0; i < N_PAGES; i++) {
+    for (int l = 0; l < 4; l++)
+      drawDialogBox(TR(PAGES[i].title, PAGES_EN[i].title), TR(PAGES[i].lines, PAGES_EN[i].lines)[l], C_BONE_D);
+    pagesMask = (uint8_t)((1u << (i + 1)) - 1); pageView = (uint8_t)i; drawPages();
+  }
+  pagesMask = 0; drawPages();
+  // jogo: HUD, mapa, diario com cada objetivo, conquistas, morte
+  state = ST_PLAY;
+  px = 23 * TILE + 8; py = 22 * TILE + 8; curRegion = regionAt(px, py);
+  camX = px - SCR_W / 2; camY = py - SCR_H / 2;
+  drawPlay(); drawMap(); drawDiary();
+  struct { uint8_t keys, zone; uint32_t flames; bool fin, tru, guard; } OBJ[] = {
+    {0, 0, 0, false, false, true}, {1, 0, 0, false, false, true},
+    {1, 1, 0, false, false, true}, {3, 2, 1, false, false, true},
+    {3, 2, 0xFF, false, false, true}, {3, 2, 0xFF, false, false, false},
+    {3, 2, 0xFF, true, false, false}, {3, 2, 0x3FFF, true, true, false}};
+  for (auto& o : OBJ) {
+    keysMask = o.keys; unlockedZone = o.zone; flamesMask = o.flames;
+    finished = o.fin; finishedTrue = o.tru; ghosts[GUARDIAN].alive = o.guard;
+    drawDiary();
+  }
+  ghosts[GUARDIAN].alive = true;
+  // Avesso: HUD, mapa, nomes ao contrario e os tres objetivos de la
+  px = (MAP_W - 1 - 23) * TILE + 8; py = (22 + AV_Y0) * TILE + 8;
+  curAvRegion = avRegionAt(px, py);
+  camX = px - SCR_W / 2; camY = py - SCR_H / 2;
+  for (int d = 0; d <= N_DOBRES; d++) {
+    dobresMask = (uint8_t)((1u << d) - 1); drawPlay(); drawDiary();
+  }
+  drawMap(); dobresMask = 0;
+  // luta com o Guardiao (barra embaixo)
+  px = 57 * TILE + 8; py = 21 * TILE + 8; curRegion = 8;
+  camX = px - SCR_W / 2; camY = py - SCR_H / 2; drawPlay();
+  for (int m = 0; m < 2; m++) {
+    achMask = m ? (uint16_t)((1u << N_ACH) - 1) : 0; drawAchievements();
+  }
+  achMask = 0;
+  for (int d : {0, 1, 13}) {
+    deaths = (uint16_t)d; cpX = d == 1 ? 100 : -1;
+    drawMessage(TR("A chama apagou...", "The flame died..."), deathSub(), C_BLOOD);
+  }
+  deaths = 0; cpX = -1;
+  for (int i = 0; i < N_CHESTS; i++) { showToast(chestMsg(i)); drawPlay(); }
+  for (int i = 0; i < N_ACH; i++) {   // aviso de cada conquista
+    achPending = (uint16_t)(1u << i); toastUntil = 0; achAnnounce(); drawPlay();
+  }
+}
+static void testI18n() {
+  std::printf("[idiomas PT-BR/English]\n");
+  CHECK(sanitizeLang(-1) == LANG_PT && sanitizeLang(0) == LANG_PT &&
+            sanitizeLang(1) == LANG_EN && sanitizeLang(99) == LANG_PT,
+        "saneamento de idioma");
+  // save: o idioma fica, o novo jogo nao apaga, save antigo abre em PT
+  resetAll();
+  language = LANG_EN;
+  saveProgress();
+  resetProgress();
+  CHECK(language == LANG_EN, "resetProgress apagou o idioma");
+  language = LANG_PT;
+  loadProgress();
+  CHECK(language == LANG_EN, "idioma nao persistiu");
+  g_nvs.erase("cryptbound/lang");
+  loadProgress();
+  CHECK(language == LANG_PT, "save sem idioma devia abrir em PT-BR");
+  g_nvs["cryptbound/lang"] = 99;
+  loadProgress();
+  CHECK(language == LANG_PT, "idioma corrompido nao foi saneado");
+  // save corrompido: mascaras cortadas
+  g_nvs["cryptbound/keys"] = 0xFF; g_nvs["cryptbound/visited"] = 0xFFFF;
+  g_nvs["cryptbound/chests"] = 0xFF;
+  loadProgress();
+  CHECK(keysMask == 3 && visitedMask == (uint16_t)((1u << N_REGIONS) - 1) &&
+            chestsMask == (uint8_t)((1u << N_CHESTS) - 1),
+        "mascaras corrompidas nao foram saneadas");
+  // menu: o item de idioma troca na hora e salva
+  resetAll();
+  setup();
+  state = ST_MENU; menuSel = 5;
+  pressA();
+  CHECK(language == LANG_EN && g_nvs["cryptbound/lang"] == LANG_EN, "menu nao trocou para EN");
+  state = ST_MENU; menuSel = 5;
+  pressA();
+  CHECK(language == LANG_PT, "menu nao voltou para PT-BR");
+
+  // tabelas: ASCII, curtas e (em ingles) sem portugues
+  for (int lang = 0; lang < N_LANGS; lang++) {
+    language = (uint8_t)lang;
+    for (int i = 0; i < N_REGIONS; i++) checkLine(regionName(i), 24, "regiao", i, 0);
+    for (int z = 0; z < N_ZONES; z++) checkLine(zoneTitle(z), 36, "capitulo", z, 0);
+    for (int i = 0; i < N_NPCS; i++)
+      for (int l = 0; l < 4; l++) {
+        checkLine(npcProgressed(i) ? nullptr : TR(NPCS[i].lines[l], NPCS_EN[i].lines[l]), 38, "NPC", i, l);
+        checkLine(TR(NPC_AFTER[i][l], NPC_AFTER_EN[i][l]), 38, "NPC depois", i, l);
+      }
+    for (int i = 0; i < N_SIGNS; i++)
+      for (int l = 0; l < 4; l++)
+        checkLine(TR(SIGNS[i].lines[l], SIGNS_EN[i].lines[l]), 38, "placa", i, l);
+    for (int i = 0; i < 3; i++)
+      for (int l = 0; l < 4; l++)
+        checkLine(TR(TOMBS[i].lines[l], TOMBS_EN[i].lines[l]), 38, "lapide", i, l);
+    for (int i = 0; i < N_PAGES; i++)
+      for (int l = 0; l < 4; l++)
+        checkLine(TR(PAGES[i].lines[l], PAGES_EN[i].lines[l]), 38, "memoria", i, l);
+    for (int i = 0; i < N_CHESTS; i++) checkLine(chestMsg(i), sizeof(toast) - 1, "bau", i, 0);
+    for (int i = 0; i < N_TIPS; i++)
+      checkLine(TR(LOADING_TIPS, LOADING_TIPS_EN)[i], 40, "dica", i, 0);
+    for (int i = 0; i < N_ACH; i++) checkLine(achName(i), 16, "conquista", i, 0);
+  }
+  language = LANG_PT;
+  CHECK(std::string(regionName(3)) == "Cemiterio", "regiao PT-BR");
+  language = LANG_EN;
+  CHECK(std::string(regionName(3)) == "Cemetery", "regiao EN");
+  CHECK(std::string(npcLines(1)[0]).rfind("LIBRARIAN", 0) == 0, "NPC EN");
+  char nm[24];
+  avName(3, nm, sizeof(nm));
+  CHECK(std::string(nm) == "Yretemec", "nome do reflexo em ingles (%s)", nm);
+
+  // desenha tudo nos dois idiomas: nada vaza; em ingles, nada em portugues
+  for (int lang = 0; lang < N_LANGS; lang++) {
+    resetAll();
+    language = (uint8_t)lang;
+    g_textOverflows.clear(); g_drawnTexts.clear();
+    g_recordTexts = true;
+    drawAllScreens();
+    g_recordTexts = false;
+    std::set<std::string> uniq;
+    for (auto& o : g_textOverflows) uniq.insert(o.text);
+    for (auto& t : uniq) std::printf("  texto vaza da tela (%s): \"%s\"\n", LANG_NAMES[lang], t.c_str());
+    CHECK(uniq.empty(), "%zu textos vazam da tela em %s", uniq.size(), LANG_NAMES[lang]);
+    if (lang == LANG_EN) {
+      std::set<std::string> pt;
+      for (auto& t : g_drawnTexts) if (!ptWordIn(t).empty()) pt.insert(t);
+      for (auto& t : pt) std::printf("  sem traducao: \"%s\"\n", t.c_str());
+      CHECK(pt.empty(), "%zu textos em portugues no modo English", pt.size());
+      CHECK(g_drawnTexts.size() > 300, "poucas telas desenhadas (%zu)", g_drawnTexts.size());
+    }
+  }
+  language = LANG_PT;
+}
+
 // roda o loop() inteiro com entradas pseudo-aleatorias: nada pode
 // travar, a Vela nunca entra em parede e todo texto cabe na tela
 static void testSimulation() {
@@ -521,6 +765,10 @@ static void testSimulation() {
       vStart = rnd() % 97 == 0;
       vLastMs = g_fakeMs;
     }
+    if (f == 45000) {  // ultimo quarto em ingles: nada pode sair em portugues
+      language = LANG_EN; toastUntil = 0;
+      g_drawnTexts.clear(); g_recordTexts = true;
+    }
     if (f == 30000) {  // segunda metade: tudo liberado, capitulo 3
       flamesMask = 0xFFF; keysMask = 3; unlockedZone = 2;
       px = ZONE_SPAWN[2][0] * TILE + 8; py = ZONE_SPAWN[2][1] * TILE + 8;
@@ -532,6 +780,14 @@ static void testSimulation() {
       if (!boxFree(px, py)) break;
     }
   }
+  g_recordTexts = false;
+  {
+    std::set<std::string> pt;
+    for (auto& t : g_drawnTexts) if (!ptWordIn(t).empty()) pt.insert(t);
+    for (auto& t : pt) std::printf("  sem traducao (simulacao): \"%s\"\n", t.c_str());
+    CHECK(pt.empty(), "%zu textos em portugues jogando em English", pt.size());
+  }
+  language = LANG_PT;
   int visited = 0;
   for (int s : states) if (s) visited++;
   CHECK(states[ST_PLAY] > 1000, "simulacao quase nao jogou (%d)", states[ST_PLAY]);
@@ -1362,6 +1618,7 @@ int main() {
   testAvesso();
   testCapeBats();
   testV10();
+  testI18n();
   testSimulation();
   std::printf("\n%d verificacoes ok, %d falhas\n", g_pass, g_fail);
   return g_fail ? 1 : 0;

@@ -5,7 +5,22 @@ Este plano é atualizado a cada entrega; a rotina diária avança **um item por
 dia**, sempre com README e imagens fiéis ao firmware, sem quebrar o save de
 quem já joga.
 
-## Estado atual (v0.11.0 — 2026-12-21, controle com joystick)
+## Estado atual (v0.12.0 — 2026-12-21, PT-BR e English em tudo)
+
+A v0.12.0 junta esta linha (v0.5 a v0.11) com o PR #3 de @z3r4kdev, que
+trouxe o idioma PT-BR/English em cima da v0.4.0:
+
+- [x] Sistema de idioma do PR #3 mantido: menu Idioma/Language, chave "lang"
+  no save (padrão PT-BR), não volta no "Novo jogo", máscaras saneadas
+- [x] Todo o conteúdo da v0.5 à v0.11 traduzido: roteiros, memórias, NPCs,
+  placas, túmulos, baús, regiões (o Avesso ao contrário também em inglês),
+  conquistas, dicas, mapa, diário, objetivos, HUD, ajuda
+- [x] Controle do celular no idioma do jogo (cookie + código nas respostas)
+- [x] Testes desenham todas as telas nas duas línguas: sem vazar da tela,
+  sem palavra em português no inglês; capturas `en-*.png` no README
+- [ ] Revisão do inglês por alguém nativo; testar no aparelho
+
+### v0.11.0 — controle com joystick
 
 A v0.11.0 atende ao pedido "melhore o controle Wi-Fi, coloque um joystick,
 aumente os botões":

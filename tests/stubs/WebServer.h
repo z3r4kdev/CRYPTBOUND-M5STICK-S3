@@ -13,9 +13,11 @@ class WebServer {
   void handleClient() {}
   String arg(const char* k) { auto it = args.find(k);
     return it == args.end() ? String("") : String(it->second); }
-  void send(int code, const char*, const char* = "") { lastCode = code; }
+  void send(int code, const char*, const char* body = "") {
+    lastCode = code; lastBody = body ? body : ""; }
   void send_P(int code, const char*, const char*) { lastCode = code; }
-  void sendHeader(const char*, const char*, bool = false) {}
+  void sendHeader(const char* k, const char* v, bool = false) {
+    lastHeaders[k] = v ? v : ""; }
   // usado pelos testes
   void request(const std::string& path, std::map<std::string, std::string> a) {
     args = a; auto it = routes.find(path);
@@ -25,4 +27,6 @@ class WebServer {
   std::function<void()> notFound;
   std::map<std::string, std::string> args;
   int lastCode = 0;
+  std::string lastBody;
+  std::map<std::string, std::string> lastHeaders;
 };
